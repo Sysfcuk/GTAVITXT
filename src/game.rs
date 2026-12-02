@@ -53,7 +53,33 @@ impl Dir {
     }
 }
 
+pub const ALL_ROOMS: [Room; 8] = [
+    Room::Basement,
+    Room::Strip,
+    Room::Beach,
+    Room::Pier,
+    Room::GasStation,
+    Room::Gym,
+    Room::Tattoo,
+    Room::Motel,
+];
+
+/// Effect events for the renderer, as bit flags (see `Game::take_fx`).
+pub const FX_SIMP: u32 = 1;
+pub const FX_MOVE: u32 = 2;
+pub const FX_ENDING: u32 = 4;
+pub const FX_FINALE: u32 = 8;
+
 impl Room {
+    pub fn index(self) -> usize {
+        ALL_ROOMS.iter().position(|&r| r == self).unwrap()
+    }
+
+    /// Neighbouring rooms with the direction word that leads to each.
+    pub fn neighbors(self) -> Vec<(&'static str, Room)> {
+        self.exits().iter().map(|&(d, r)| (d.name(), r)).collect()
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Room::Basement => "Mom's Basement",
@@ -235,6 +261,8 @@ pub struct Game {
     talked: [bool; 5],
     pub endings_found: Vec<usize>,
     pub out: Vec<Line>,
+    visited: [bool; 8],
+    fx: u32,
 }
 
 fn clean(input: &str) -> Vec<String> {
@@ -273,6 +301,8 @@ impl Game {
             talked: [false; 5],
             endings_found: Vec::new(),
             out: Vec::new(),
+            visited: [false; 8],
+            fx: 0,
         };
         g.reset_world();
         g.intro();
@@ -306,6 +336,41 @@ impl Game {
         self.sprayed = false;
         self.drank = false;
         self.talked = [false; 5];
+        self.visited = [false; 8];
+        self.visited[Room::Basement.index()] = true;
+        self.fx |= FX_MOVE;
+    }
+
+    pub fn visited(&self, room: Room) -> bool {
+        self.visited[room.index()]
+    }
+
+    /// Effect events since the last call, as FX_* bit flags.
+    pub fn take_fx(&mut self) -> u32 {
+        std::mem::take(&mut self.fx)
+    }
+
+    /// Short names of carried items for the HUD.
+    pub fn inventory_labels(&self) -> Vec<&'static str> {
+        let mut v: Vec<&'static str> = self
+            .inv
+            .iter()
+            .map(|i| match i {
+                Item::Phone => "Phone",
+                Item::PiggyBank => "Piggy bank",
+                Item::Roses => "Roses",
+                Item::SimpEnergy => "SIMP ENERGY",
+                Item::BodySpray => "Eau de Vice",
+                Item::Poster => "Lucia poster",
+                Item::Pen => "Pen",
+                Item::Poem => "Love poem",
+                Item::Sunglasses => "Sunglasses",
+            })
+            .collect();
+        if self.tattoo {
+            v.push("LUCIA tattoo");
+        }
+        v
     }
 
     pub fn is_over(&self) -> bool {
@@ -453,6 +518,7 @@ impl Game {
         self.simp = (self.simp + amount).clamp(0, 100);
         let gained = self.simp - before;
         if gained > 0 {
+            self.fx |= FX_SIMP;
             let msg = format!("[ SIMP METER +{}%  ->  {}% ]", gained, self.simp);
             self.say(Style::Good, &msg);
             if before < SIMP_REQUIRED && self.simp >= SIMP_REQUIRED {
@@ -711,6 +777,8 @@ impl Game {
         match dest {
             Some(r) => {
                 self.room = r;
+                self.visited[r.index()] = true;
+                self.fx |= FX_MOVE;
                 self.look();
                 if r == Room::Motel && self.simp >= SIMP_REQUIRED {
                     self.say(Style::Lucia, "Your heart is pounding. You could KNOCK on the door of Room 6...");
@@ -1315,6 +1383,7 @@ impl Game {
             return;
         }
         self.mode = Mode::Finale;
+        self.fx |= FX_FINALE;
         self.p("You knock. Three times. Then six more times, because VI.");
         self.p("The door opens.");
         self.blank();
@@ -1419,6 +1488,7 @@ impl Game {
 
     fn ending(&mut self, idx: usize) {
         self.mode = Mode::Over;
+        self.fx |= FX_ENDING;
         let new = !self.endings_found.contains(&idx);
         if new {
             self.endings_found.push(idx);

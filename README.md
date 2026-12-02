@@ -46,7 +46,16 @@ with a content hash so browsers never mix cached old files with new ones.
   effect, input line and command history.
 * `src/lib.rs` holds the wasm exports and does all the drawing through three
   imported canvas calls.
-* `web/main.js` is a small shim. It forwards keys, wheel and touch input and
+* Graphics: the game draws into an offscreen canvas, and a WebGL shader in
+  `web/main.js` composites it over an animated synthwave sunset with a neon
+  grid. The shader adds CRT curvature, glow, chromatic aberration, scanlines
+  and grain, and flashes or shakes when your simp meter rises or you hit an
+  ending. Without WebGL (or with `?nogl` in the URL) it falls back to plain 2D.
+  Motion effects switch off if the device asks for reduced motion.
+* The mini map shows rooms you've found and fogs the rest. Tap a
+  neighbouring room to walk there. Wide screens also get a HUD panel with
+  the simp meter, cash and inventory.
+* `web/main.js` is otherwise a small shim. It forwards keys, wheel and touch input and
   provides the canvas calls.
 
 The project has no dependencies. It needs only `rustup target add wasm32-unknown-unknown`.

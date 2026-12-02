@@ -2,11 +2,19 @@
 // drawing primitives. All game logic, layout and text wrapping live in Rust.
 // The tap buttons under the canvas are generated from the game's own
 // context-sensitive suggestions.
-(async () => {
+const main = async () => {
   const app = document.getElementById('app');
   const term = document.getElementById('term');
   const canvas = document.getElementById('screen');
-  const ctx = canvas.getContext('2d');
+  // Rust draws the terminal into an offscreen 2D canvas; a WebGL shader then
+  // composites it over an animated synthwave scene with CRT effects. Without
+  // WebGL we fall back to drawing straight onto the visible canvas.
+  const fx = { flash: 0, shake: 0, love: 0 };
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gl = new URLSearchParams(location.search).has('nogl') ? null : makeGL(canvas);
+  const tc = gl ? document.createElement('canvas') : canvas;
+  const ctx = tc.getContext('2d');
+  if (gl) document.getElementById('crt').style.display = 'none';
   const kbd = document.getElementById('kbd');
   const actions = document.getElementById('actions');
   const kbBtn = document.getElementById('kb');
@@ -20,6 +28,7 @@
 
   const env = {
     js_clear(w, h) {
+      if (gl) { ctx.clearRect(0, 0, w, h); return; }
       const g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, '#12051f');
       g.addColorStop(0.6, '#24093a');
@@ -74,9 +83,11 @@
     }
     const dpr = window.devicePixelRatio || 1;
     const w = term.clientWidth, h = term.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scale = gl ? Math.min(dpr, 2) : dpr;
+    canvas.width = tc.width = Math.round(w * scale);
+    canvas.height = tc.height = Math.round(h * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    if (gl) gl.resize(canvas.width, canvas.height, w, h);
     ctx.textBaseline = 'top';
     fontSize = Math.max(13, Math.min(18, Math.floor(w / 46)));
     ctx.font = `${fontSize}px ${FONT}`;
@@ -168,15 +179,197 @@
     const rows = Math.trunc((e.clientY - dragY) / cellH);
     if (rows !== 0) { wasm.scroll(rows); dragY += rows * cellH; dragged = true; }
   });
-  canvas.addEventListener('pointerup', () => {
+  canvas.addEventListener('pointerup', (e) => {
     if (!dragged) {
-      wasm.skip();
-      if (!touchy) focus();
+      const r = canvas.getBoundingClientRect();
+      let x = e.clientX - r.left, y = e.clientY - r.top;
+      if (gl) [x, y] = gl.warpPoint(x, y, r.width, r.height);
+      if (wasm.click(x, y)) refreshButtons();
+      else {
+        wasm.skip();
+        if (!touchy) focus();
+      }
     }
     dragY = null;
   });
   canvas.addEventListener('pointercancel', () => { dragY = null; });
 
-  const loop = (t) => { wasm.frame(t); requestAnimationFrame(loop); };
+  let lastT = 0;
+  const loop = (t) => {
+    const dt = Math.min(0.1, (t - (lastT || t)) / 1000);
+    lastT = t;
+    wasm.frame(t);
+    const ev = wasm.take_fx();
+    if (ev & 1) { fx.flash = Math.max(fx.flash, 0.9); fx.shake = 1; }   // simp meter up
+    if (ev & 2) { fx.flash = Math.max(fx.flash, 0.25); }                // moved rooms
+    if (ev & 8) { fx.love = 1; fx.flash = 1; }                          // Lucia opens the door
+    if (ev & 4) { fx.love = 1.5; fx.flash = 1; fx.shake = 1.5; }        // an ending
+    fx.flash = Math.max(0, fx.flash - dt * 2.2);
+    fx.shake = Math.max(0, fx.shake - dt * 3.5);
+    fx.love = Math.max(0, fx.love - dt * 0.35);
+    if (gl) gl.draw(tc, t / 1000, fx, reduceMotion);
+    requestAnimationFrame(loop);
+  };
   requestAnimationFrame(loop);
-})();
+};
+
+// ---------------------------------------------------------------- WebGL
+
+const VERT = `
+attribute vec2 p;
+varying vec2 vUv;
+void main() { vUv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`;
+
+const FRAG = `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tex;
+uniform vec2 res;        // CSS pixels
+uniform float time, flash, shake, love, curve;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+vec2 warp(vec2 u) {
+  vec2 c = u * 2.0 - 1.0;
+  c *= 1.0 + curve * dot(c, c);
+  return c * 0.5 + 0.5;
+}
+
+vec3 scene(vec2 s) {
+  float aspect = res.x / res.y;
+  float hz = 0.34;
+  vec3 col;
+  if (s.y > hz) {
+    float t = (s.y - hz) / (1.0 - hz);
+    col = mix(vec3(1.0, 0.30, 0.45), vec3(0.04, 0.0, 0.10), pow(t, 0.45));
+    vec2 cell = floor(s * res / 3.0);
+    float star = step(0.996, hash(cell)) * smoothstep(0.2, 0.8, t);
+    col += star * (0.55 + 0.45 * sin(time * 2.5 + hash(cell + 7.0) * 40.0));
+    vec2 sc = vec2(0.5, hz + 0.17);
+    float R = 0.19;
+    vec2 d = (s - sc) * vec2(aspect, 1.0);
+    float r = length(d);
+    float yy = (sc.y - s.y) / R;
+    float gap = step(0.0, yy) * step(fract(yy * 5.0 + time * 0.35), yy * 0.55);
+    float disc = (1.0 - smoothstep(R - 0.004, R, r)) * (1.0 - gap);
+    vec3 sun = mix(vec3(1.0, 0.92, 0.35), vec3(1.0, 0.18, 0.62), clamp((sc.y + R - s.y) / (2.0 * R), 0.0, 1.0));
+    col = mix(col, sun, disc);
+    col += vec3(1.0, 0.35, 0.6) * 0.35 * exp(-r * 5.0);
+  } else {
+    float depth = 0.10 / max(hz - s.y, 0.0015);
+    float x = (s.x - 0.5) * aspect * depth * 2.2;
+    vec2 gp = vec2(x, depth * 1.2 + time * 0.8);
+    vec2 f = abs(fract(gp) - 0.5);
+    float wdt = clamp(0.012 * depth, 0.012, 0.25);
+    float lines = max(smoothstep(0.5 - wdt, 0.5, f.x), smoothstep(0.5 - wdt, 0.5, f.y));
+    float fade = exp(-depth * 0.09);
+    vec3 lc = mix(vec3(1.0, 0.25, 0.7), vec3(0.18, 0.9, 0.95), smoothstep(0.0, hz, hz - s.y));
+    col = vec3(0.05, 0.0, 0.11) + lines * lc * fade * 1.2;
+    col += vec3(1.0, 0.3, 0.6) * 0.5 * exp(-(hz - s.y) * 22.0);
+  }
+  return col;
+}
+
+vec4 texAt(vec2 u) { return texture2D(tex, u); }
+
+void main() {
+  vec2 jitter = shake * 0.006 * vec2(sin(time * 91.0), cos(time * 73.0));
+  vec2 u = warp(vUv) + jitter;
+  if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) {
+    vec2 c = clamp(u, 0.0, 1.0);
+    float edge = exp(-length(u - c) * 60.0);
+    gl_FragColor = vec4(vec3(1.0, 0.3, 0.65) * 0.25 * edge, 1.0);
+    return;
+  }
+
+  // chromatic aberration grows toward the edges and while shaking
+  vec2 ca = (u - 0.5) * (0.0025 + shake * 0.006);
+  vec4 t = texAt(u);
+  float r = texAt(u + ca).r;
+  float b = texAt(u - ca).b;
+  vec3 text = vec3(r, t.g, b);
+
+  // neon glow: blurred text, premultiplied
+  vec2 px = 1.0 / res;
+  vec3 glow = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.7854;
+    vec2 o = vec2(cos(a), sin(a));
+    glow += texAt(u + o * px * 2.5).rgb + texAt(u + o * px * 6.0).rgb * 0.6;
+  }
+  glow /= 12.8;
+
+  vec3 bg = scene(u) * 0.32;
+  vec3 col = bg * (1.0 - t.a) + text + glow * 0.55;
+
+  col += vec3(1.0, 0.25, 0.6) * flash * 0.22;
+  col += vec3(1.0, 0.2, 0.55) * love * 0.18 * (0.5 + 0.5 * sin(time * 6.0)) * smoothstep(0.2, 0.9, length(u - 0.5) * 1.6);
+
+  float scan = 0.93 + 0.07 * sin(gl_FragCoord.y * 2.1);
+  col *= scan;
+  col *= 0.97 + 0.03 * sin(time * 60.0);
+  vec2 v = u * (1.0 - u.yx);
+  col *= pow(v.x * v.y * 18.0, 0.18);
+  col += (hash(u * res + fract(time) * 100.0) - 0.5) * 0.035;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function makeGL(canvas) {
+  const gl = canvas.getContext('webgl', { antialias: false, alpha: false });
+  if (!gl) return null;
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
+    return s;
+  };
+  const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, FRAG);
+  if (!vs || !fs) return null;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(prog)); return null; }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const U = {};
+  for (const n of ['res', 'time', 'flash', 'shake', 'love', 'curve']) U[n] = gl.getUniformLocation(prog, n);
+  const CURVE = 0.028;
+  let cssW = 1, cssH = 1, curveNow = CURVE;
+  return {
+    resize(pw, ph, w, h) { gl.viewport(0, 0, pw, ph); cssW = w; cssH = h; },
+    draw(source, time, fx, still) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.uniform2f(U.res, cssW, cssH);
+      gl.uniform1f(U.time, still ? 0 : time);
+      gl.uniform1f(U.flash, fx.flash);
+      gl.uniform1f(U.shake, still ? 0 : fx.shake);
+      gl.uniform1f(U.love, fx.love);
+      curveNow = still ? 0 : CURVE;
+      gl.uniform1f(U.curve, curveNow);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+    // Map a point on screen to where that content sits in the unwarped texture.
+    warpPoint(x, y, w, h) {
+      const cx = (x / w) * 2 - 1, cy = (1 - y / h) * 2 - 1;
+      const k = 1 + curveNow * (cx * cx + cy * cy);
+      return [((cx * k + 1) / 2) * w, (1 - (cy * k + 1) / 2) * h];
+    },
+  };
+}
+
+main();
