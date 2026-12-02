@@ -92,8 +92,8 @@ impl Room {
     fn description(self) -> &'static str {
         match self {
             Room::Basement => "Your bedroom, office, gaming den and emotional support bunker. \
-                The walls are covered in pause-screen screenshots of the GTA VI trailers. \
-                A gaming chair groans under the weight of 13 years of waiting. \
+                Every wall is covered in blurry photos of Lucia, printed off the fan forum. \
+                Above the gaming chair hangs a corkboard of red string and sticky notes: THE PLAN. \
                 Stairs lead north, up and out into the humid Leonida air.",
             Room::Strip => "Neon. Palm trees. A convertible drives past blasting synthwave. \
                 A Florida Man is wrestling an alligator in the middle of the road, and honestly he's winning. \
@@ -102,7 +102,7 @@ impl Room {
                 the same sunset. Some scraggly dune grass grows along the boardwalk. \
                 A pier stretches out to the east.",
             Room::Pier => "A creaky wooden pier. An old fisherman sits at the end, staring at the horizon like \
-                a man who has refreshed a website every day since 2013. Seagulls watch you with contempt. \
+                a man who once loved someone and never told her. Seagulls watch you with contempt. \
                 It's quiet. A good place to write.",
             Room::GasStation => "A fluorescent-lit gas station convenience store. A tired clerk stands behind \
                 the counter next to a bucket of suspiciously cheap roses. A fridge hums with SIMP ENERGY drinks. \
@@ -150,7 +150,7 @@ impl Item {
     fn floor_text(self) -> &'static str {
         match self {
             Item::Phone => "Your cracked phone is charging on the desk.",
-            Item::PiggyBank => "A piggy bank labeled 'GTA VI FUND' sits on the shelf.",
+            Item::PiggyBank => "A piggy bank labeled 'LUCIA FUND' sits on the shelf.",
             Item::Poster => "A promotional poster of Lucia is taped to the window.",
             Item::Pen => "A chewed pen hangs from the counter on a string.",
             Item::Sunglasses => "A pair of sunglasses pokes out of the sand.",
@@ -161,16 +161,16 @@ impl Item {
     fn examine(self) -> &'static str {
         match self {
             Item::Phone => "The screen is cracked in the exact shape of a broken heart. \
-                Your browser has one tab open: the Rockstar Newswire. Try REFRESH.",
-            Item::PiggyBank => "It rattles. You've been feeding it since you were nine. \
-                The label says 'GTA VI FUND'. Try SMASH PIGGY.",
+                Your browser has one tab open: Lucia's page. Try REFRESH.",
+            Item::PiggyBank => "It rattles. You've fed it every day since you first saw Lucia. \
+                The label says 'LUCIA FUND'. Try SMASH PIGGY.",
             Item::Roses => "Twelve roses, slightly wilted, $15. They smell faintly of gasoline. Perfect.",
             Item::SimpEnergy => "'SIMP ENERGY: 400mg caffeine, 0mg self-respect.' Try DRINK.",
             Item::BodySpray => "'Eau de Vice: Smell like a man who has a plan.' Try SPRAY or USE.",
             Item::Poster => "Lucia, looking like she's about to commit three felonies and pay none of the consequences. \
                 It would look great above your gaming chair. Try BUILD SHRINE in the basement.",
             Item::Pen => "Chewed by countless gas station customers. Ink: mostly. Try WRITE POEM somewhere quiet.",
-            Item::Poem => "'Lucia, Lucia, my heart is a ruin-a / I've waited since 2013 for you-a.' \
+            Item::Poem => "'Lucia, Lucia, my heart is a ruin-a / I'd wait a hundred years for you-a.' \
                 It is, objectively, a poem.",
             Item::Sunglasses => "Gas station aviators, slightly sandy. Try WEAR them.",
         }
@@ -206,7 +206,7 @@ pub const ENDINGS: [&str; 7] = [
     "500 FEET",
     "HEALED",
     "GRASS TOUCHER",
-    "DELAYED AGAIN",
+    "STILL WAITING",
 ];
 
 pub const SIMP_REQUIRED: i32 = 75;
@@ -415,7 +415,7 @@ impl Game {
         if self.has(Item::Phone) {
             s.push("REFRESH");
         }
-        s.extend(["SIMP", "INVENTORY", "STATS", "WAIT", "HELP"]);
+        s.extend(["PLAN", "SIMP", "INVENTORY", "STATS", "WAIT", "HELP"]);
         s.into_iter().map(String::from).collect()
     }
 
@@ -487,13 +487,13 @@ impl Game {
         self.say(Style::Dim, "   (unofficial fan parody)");
         self.blank();
         self.p(
-            "You waited. Through trailers, leaks, delays and more delays. \
-             Now you finally live in Vice City, Leonida, land of crime, chaos and opportunity.",
+            "Vice City, Leonida. Land of crime, chaos and opportunity. \
+             Everyone here has a plan: a heist, a score, one last big job.",
         );
         self.blank();
         self.p(
-            "You have no interest in heists. No interest in cars. No interest in crime of any kind. \
-             You have exactly one purpose in this life:",
+            "You have a plan too. Not a heist. Not a score. You have no interest in crime of any kind. \
+             Your plan is called OPERATION: NOTICE ME, and it has exactly one purpose:",
         );
         self.blank();
         self.say(Style::Lucia, "SIMPING FOR LUCIA.");
@@ -502,7 +502,7 @@ impl Game {
             "Your simp meter is at 0%. Lucia doesn't notice anyone below {}%. Fix that.",
             SIMP_REQUIRED
         ));
-        self.say(Style::Dim, "Type HELP if you're lost. Type anything else if you're down bad.");
+        self.say(Style::Dim, "Type PLAN to see the plan. Type HELP if you're lost. Type anything else if you're down bad.");
         self.blank();
         self.look();
         self.blank();
@@ -565,7 +565,7 @@ impl Game {
                 }
             }
             "examine" | "x" | "inspect" | "read" | "check" => {
-                if verb == "check" && (obj == "phone" || obj == "newswire" || obj == "rockstar") {
+                if verb == "check" && (obj == "phone" || obj == "page" || obj == "forum" || obj == "socials") {
                     self.refresh();
                 } else {
                     self.examine(&rest)
@@ -603,6 +603,7 @@ impl Game {
             "i" | "inv" | "inventory" | "items" | "bag" | "pockets" => self.inventory(),
             "stats" | "score" | "status" | "meter" => self.stats(),
             "endings" => self.show_endings(),
+            "plan" | "board" | "corkboard" | "todo" | "notes" | "list" | "operation" => self.plan(),
             "take" | "get" | "grab" | "pick" | "steal" | "loot" | "collect" => {
                 if verb == "steal" && target_item.is_none() {
                     self.crime();
@@ -646,7 +647,7 @@ impl Game {
             | "explode" | "bomb" => self.crime(),
             "restart" => self.restart(),
             "quit" | "q" => self.p(
-                "There is no quitting. You've been waiting since 2013. You can wait a little longer. (Or type RESTART.)",
+                "There is no quitting. Simps never quit. That's the whole problem. (Or type RESTART.)",
             ),
             "kiss" | "hug" | "propose" | "marry" => {
                 if self.room == Room::Motel {
@@ -674,7 +675,7 @@ impl Game {
         self.p("Things:    TAKE, DROP, USE, BUY, SMASH, DRINK, WEAR");
         self.p("People:    TALK");
         self.p("Feelings:  SIMP, WAIT, WRITE, REFRESH, and more");
-        self.p("Progress:  STATS, ENDINGS, RESTART");
+        self.p("Progress:  PLAN, STATS, ENDINGS, RESTART");
         self.say(
             Style::Dim,
             "Crime is technically possible in this game. It just doesn't work. You're too busy simping.",
@@ -720,7 +721,7 @@ impl Game {
                     "You can't go that way. Much like your chances with Lucia.",
                     "A wall. Even the wall has more rizz than you.",
                     "That way is blocked by a Florida Man and his emotional support alligator.",
-                    "You can't go that way. The map isn't that big. This isn't the real game, buddy.",
+                    "You can't go that way. Lucia isn't that way. Nothing is that way.",
                 ]);
                 self.p(msg);
             }
@@ -748,7 +749,7 @@ impl Game {
         let bar = format!("[{}{}]", "#".repeat(filled), "-".repeat(10 - filled));
         self.say(Style::Lucia, &format!("SIMP METER {} {}%", bar, self.simp));
         self.p(&format!("Cash: ${}   Turns wasted: {}", self.cash, self.turns));
-        self.p(&format!("Trailer refreshes: {}   Crimes attempted (and failed): {}", self.refreshes, self.crimes));
+        self.p(&format!("Page refreshes: {}   Crimes attempted (and failed): {}", self.refreshes, self.crimes));
         let rank = match self.simp {
             0..=9 => "Normal Person (gross)",
             10..=29 => "Casual Admirer",
@@ -772,9 +773,37 @@ impl Game {
         }
     }
 
+    fn plan(&mut self) {
+        if self.room == Room::Basement {
+            self.p("You study the corkboard. Red string connects everything to one blurry photo of Lucia.");
+        } else {
+            self.p("You open the backup copy of the plan in your notes app.");
+        }
+        self.say(Style::Title, "OPERATION: NOTICE ME");
+        let steps: [(bool, &str); 8] = [
+            (self.piggy_smashed || self.dug, "Fund the operation (that piggy bank... and the beach?)"),
+            (self.has(Item::Roses), "Flowers. Women love flowers. (Gas 'n' Gulp)"),
+            (self.has(Item::Poem), "Words from the heart (somewhere quiet, with a pen)"),
+            (self.tattoo, "Prove eternal commitment (Regret Ink Tattoo)"),
+            (self.shrine, "Build a shrine (needs a poster of her)"),
+            (self.swole, "Get swole for her (Iron Flamingo Gym)"),
+            (self.sprayed, "Smell irresistible (body spray, Gas 'n' Gulp)"),
+            (self.simp >= SIMP_REQUIRED, "Reach peak simp, then KNOCK on Room 6, Motel Flamingo"),
+        ];
+        for (done, text) in steps {
+            let line = format!("  [{}] {}", if done { "x" } else { " " }, text);
+            self.say(if done { Style::Good } else { Style::Normal }, &line);
+        }
+        self.say(Style::Dim, &format!("Simp meter: {}% of {}% required.", self.simp, SIMP_REQUIRED));
+    }
+
     fn examine(&mut self, rest: &[&str]) {
         if rest.is_empty() {
             self.p("Examine what?");
+            return;
+        }
+        if matches!(rest[0], "plan" | "board" | "corkboard" | "string" | "notes" | "operation") {
+            self.plan();
             return;
         }
         let item = rest.iter().find_map(|x| Item::from_word(x));
@@ -797,13 +826,13 @@ impl Game {
             (Room::GasStation, "clerk") => "The clerk has the thousand-yard stare of someone who has sold roses to many, many simps.",
             (Room::GasStation, "fridge") => "SIMP ENERGY, $5. The fridge light flickers in a heart shape. Maybe.",
             (Room::GasStation, "bucket") => "Roses. $15 a bunch. A sign says 'FOR HER (WHOEVER SHE IS)'.",
-            (Room::Pier, "fisherman" | "man" | "old") => "He's wearing a faded 2013 launch t-shirt. He has seen things.",
+            (Room::Pier, "fisherman" | "man" | "old") => "He's wearing a faded t-shirt that says 'I SIMPED IN '87'. He has seen things.",
             (Room::Gym, "bro" | "guy" | "mirror") => "His shirt says 'DO YOU EVEN SIMP'. Respect.",
             (Room::Tattoo, "dale" | "artist" | "gun") => "Shaky Dale's hand vibrates like a phone on silent. His portfolio is mostly apologies.",
             (Room::Motel, "door" | "room" | "6" | "light") => "Room 6. VI. Destiny. You could KNOCK.",
             (Room::Beach, "grass" | "dune") => "Real grass. Touchable grass. Some say it cures simping. You'd have to TOUCH GRASS to find out.",
-            (Room::Basement, "chair") => "Your gaming chair. It's seen your highest highs and your lowest trailer-delay lows.",
-            (Room::Basement, "walls" | "screenshots" | "wall") => "Screenshot #2,047: Lucia, frame 312 of the first trailer. You know every pixel.",
+            (Room::Basement, "chair") => "Your gaming chair. It's seen your highest highs and your lowest left-on-read lows.",
+            (Room::Basement, "walls" | "screenshots" | "wall") => "Photo #2,047: Lucia, blurry, taken from very far away by someone on the fan forum. You know every pixel.",
             (Room::Basement, "shrine") if self.shrine => "It's beautiful. Your mom says it's 'a lot'. Your mom doesn't understand art.",
             _ => "You don't see anything special about that. Nothing is special unless it's Lucia.",
         };
@@ -830,7 +859,7 @@ impl Game {
                 let msg = match i {
                     Item::Poster => "You peel the Lucia poster off the window. The clerk sees you. The clerk does not care.",
                     Item::Pen => "You yank the pen off its string. The string has seen worse.",
-                    Item::Phone => "You unplug your phone. 3% battery. Enough to refresh the Newswire a few more times.",
+                    Item::Phone => "You unplug your phone. 3% battery. Enough to refresh Lucia's page a few more times.",
                     Item::Sunglasses => "You dig out the sunglasses. They're cheap aviators. They're perfect.",
                     _ => "Taken.",
                 };
@@ -873,11 +902,11 @@ impl Game {
                 self.floor.retain(|&(_, i)| i != Item::PiggyBank);
                 self.piggy_smashed = true;
                 self.cash += 45;
-                self.p("CRASH. Ceramic everywhere. Inside: $45 and a note in your own handwriting from age nine:");
-                self.say(Style::Lucia, "'Saving for GTA 6. It will come out soon.'");
-                self.p("You were so young. So innocent. Now that money has a higher purpose. (+$45)");
+                self.p("CRASH. Ceramic everywhere. Inside: $45 and a note in your own handwriting:");
+                self.say(Style::Lucia, "'For Lucia. Whatever she needs. Even if she never knows.'");
+                self.p("You wrote that last Tuesday. Now the money fulfils its destiny. (+$45)");
             }
-            Some(Item::Phone) => self.p("Smash your phone? How would you refresh the Newswire? Are you insane?"),
+            Some(Item::Phone) => self.p("Smash your phone? How would you refresh Lucia's page? Are you insane?"),
             Some(_) => self.p("Violence is not the answer. Simping is the answer."),
             None => self.crime(),
         }
@@ -954,8 +983,8 @@ impl Game {
             Room::Pier => (
                 2,
                 "You sit beside the old fisherman and tell him about Lucia.",
-                "FISHERMAN: 'I was twenty-two when the last one came out. Twenty-two. I've grown old waiting, son. \
-                 Write her something. A POEM. Words last longer than trailers.'",
+                "FISHERMAN: 'I loved a woman like that once. Wrote her a poem. Never gave it to her. \
+                 Forty years I've sat on this pier wondering. Write her a POEM, son. And actually give it to her.'",
             ),
             Room::Tattoo => (
                 3,
@@ -974,7 +1003,7 @@ impl Game {
                 return;
             }
             Room::Basement => {
-                self.p("MOM (from upstairs): 'Are you talking about that video game woman again?!' ...Yes. Yes you are.");
+                self.p("MOM (from upstairs): 'Are you talking about that Lucia woman again?!' ...Yes. Yes you are.");
                 return;
             }
             Room::Beach => {
@@ -1072,8 +1101,8 @@ impl Game {
         self.p("You sit at the end of the pier, the sunset painting the sky Lucia-pink. You write on the back of a receipt:");
         self.blank();
         self.say(Style::Lucia, "  Lucia, Lucia, my heart is a ruin-a,");
-        self.say(Style::Lucia, "  I waited since 2013 for you-a.");
-        self.say(Style::Lucia, "  The trailer dropped, my heart did stop,");
+        self.say(Style::Lucia, "  I'd wait a hundred years for you-a.");
+        self.say(Style::Lucia, "  You posted once, my heart did stop,");
         self.say(Style::Lucia, "  Lucia, Lucia, Lucia, Lucia. (Lucia.)");
         self.blank();
         self.p("The fisherman wipes away a single tear. 'Kid... that's the worst thing I've ever heard. She'll love it.'");
@@ -1161,11 +1190,11 @@ impl Game {
         }
         self.refreshes += 1;
         let msg = self.pick(&[
-            "You refresh the Rockstar Newswire. Nothing. You refresh again. Nothing. A single bead of sweat.",
-            "You refresh. A new article! ...It's about a hat in an online mode. You refresh again, harder.",
+            "You refresh Lucia's page. Nothing new. You refresh again. Nothing. A single bead of sweat.",
+            "She posted! ...A sunset, no caption. You analyze it for 40 minutes. It means something. You KNOW it.",
             "You refresh. Someone in the comments says 'Lucia is mid'. You type a 900-word reply. You delete it. You post it.",
             "You refresh. A fan account posts a 4K zoom of Lucia's left eyebrow. You save it. For research.",
-            "You refresh. 'Trailer 3 soon' trends worldwide. It's a hoax. It's always a hoax. You refresh anyway.",
+            "You refresh. The fan forum says Lucia was spotted at the Motel Flamingo, Room 6. Your heart does a backflip.",
             "You refresh so hard your thumb cramps. Your screen-time report says 14 hours. You are thriving.",
         ]);
         self.p(msg);
@@ -1183,7 +1212,7 @@ impl Game {
         let msg = self.pick(&[
             "You don't have Lucia's number. You do have a pizza place's number. You order a pizza in her honor.",
             "You post 'good morning Lucia' for the 400th day in a row. 2 likes. One of them is your mom.",
-            "You DM a Lucia fan account: 'is she ok? she looked tired in frame 214.' They block you. Understandable.",
+            "You DM a Lucia fan account: 'is she ok? she looked tired in her last post.' They block you. Understandable.",
         ]);
         self.p(msg);
         self.add_simp(1);
@@ -1196,7 +1225,7 @@ impl Game {
             "You imagine Lucia saying your name. She mispronounces it. You love it.",
             "You practice saying 'I'd take a bullet for you' in a store window. A cop watches. You move on.",
             "You open your notes app and add item #312 to 'Things I'd Do For Lucia'. #312: 'literally anything'.",
-            "You hum the trailer song for the 3,000th time. You know every beat. You ARE the beat.",
+            "You hum the song you've decided is 'your song' with Lucia. She has never heard it. Or of you.",
             "You think about how Lucia would look in the sunset. Then you realize you ARE in a sunset. Alone.",
         ]);
         self.p(msg);
@@ -1210,15 +1239,15 @@ impl Game {
     fn wait(&mut self) {
         self.waits += 1;
         match self.waits {
-            1 => self.p("You wait. Just like you've been waiting since 2013. It's what you're good at."),
-            2 => self.p("You wait some more. A rumor spreads: the next big announcement is 'any day now'."),
-            3 => self.p("You wait. A delay is announced. Your bones ache. Your hair grays slightly. Worth it."),
-            4 => self.p("You wait. Another delay is announced. The fisherman at the pier nods at you knowingly."),
+            1 => self.p("You wait for Lucia to notice you. Nothing happens. Waiting is what you're good at."),
+            2 => self.p("You wait some more. The fan forum says she's 'about to post'. You wait harder."),
+            3 => self.p("You wait. Your phone buzzes! It's a spam call. Your hair grays slightly. Worth it."),
+            4 => self.p("You wait. Seasons change. The fisherman at the pier nods at you knowingly."),
             5 => self.say(Style::Warn, "You wait. The sun rises and sets. Rises and sets. Something terrible is coming. (Maybe stop waiting.)"),
             _ => {
-                self.p("You wait. And wait. And wait. Years pass. Another delay. And another. And another.");
+                self.p("You wait for her to make the first move. And wait. And wait. Years pass.");
                 self.p("You are now 81 years old. Your simp meter has gone gray, like your beard.");
-                self.p("Lucia is still in her thirties, because she is a fictional character.");
+                self.p("Lucia never came. She didn't know she was supposed to. She never knew you existed.");
                 self.ending(6);
             }
         }
@@ -1279,7 +1308,7 @@ impl Game {
             self.say(
                 Style::Dim,
                 &format!(
-                    "LOADING SCREEN TIP: Lucia only notices certified simps. Simp meter required: {}%. Yours: {}%.",
+                    "SIMP TIP: Lucia only notices certified simps. Simp meter required: {}%. Yours: {}%.",
                     SIMP_REQUIRED, self.simp
                 ),
             );
@@ -1360,7 +1389,7 @@ impl Game {
             4 => {
                 self.p("You drop to one knee. You have no ring. You offer her a SIMP ENERGY tab instead.");
                 self.say(Style::Lucia, "LUCIA: 'Absolutely not.'");
-                self.p("Jason puts down the mixing bowl and stands up. He is much bigger than he looked in the trailers.");
+                self.p("Jason puts down the mixing bowl and stands up. He is much bigger than he sounded through the door.");
                 self.p("Twenty minutes later, a nice police officer hands you a piece of paper. It's a restraining order.");
                 self.p("You must stay 500 feet away from Lucia at all times. You frame it. She signed something for you!");
                 self.ending(3);
