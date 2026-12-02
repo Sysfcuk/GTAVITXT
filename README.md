@@ -16,9 +16,7 @@ Not affiliated with Rockstar Games.
 python3 -m http.server -d web 8080  # any static server works
 ```
 
-Then open http://localhost:8080. To publish to GitHub Pages, run `./deploy.sh`.
-It builds the game and pushes `web/` to the `gh-pages` branch, tagging file
-links with a version so browsers always load a matching set.
+Then open http://localhost:8080.
 A prebuilt `.wasm` is committed, so you can also skip the build and just serve `web/`.
 
 On phones, tap the buttons under the screen: they change with each room and
@@ -27,6 +25,18 @@ only offer exits that exist. The keyboard button opens the keyboard for typing.
 Commands: `N/S/E/W`, `LOOK`, `EXAMINE`, `TAKE`, `BUY`, `USE`, `TALK`,
 `INVENTORY`, `STATS`, `ENDINGS`, `HELP`. Try anything a simp would try.
 There are 7 endings.
+
+## Publishing
+
+Live at https://sysfcuk.github.io/GTAVITXT/ (the path is case-sensitive).
+
+`.github/workflows/pages.yml` tests and builds the game on every push. On the
+default branch it also deploys to GitHub Pages using GitHub's recommended
+`upload-pages-artifact` / `deploy-pages` flow. This needs the repository's
+Settings > Pages > Source set to "GitHub Actions".
+
+`./site.sh` does the same build locally into `dist/`. It tags the file links
+with a content hash so browsers never mix cached old files with new ones.
 
 ## How it's built
 
