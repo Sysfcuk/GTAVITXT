@@ -27,6 +27,7 @@ mod wasm {
         cell_w: f32,
         cell_h: f32,
         last_t: f64,
+        ui: String,
     }
 
     thread_local! {
@@ -81,6 +82,7 @@ mod wasm {
                 cell_w: 9.0,
                 cell_h: 18.0,
                 last_t: 0.0,
+                ui: String::new(),
             })
         });
     }
@@ -125,6 +127,41 @@ mod wasm {
         });
     }
 
+    /// Rebuilds the tap-button state and returns a pointer to it: one entry per
+    /// line, exits prefixed with '@'. Read `ui_state_len()` bytes after calling.
+    #[no_mangle]
+    pub extern "C" fn ui_state() -> *const u8 {
+        let mut ptr = std::ptr::null();
+        with_app(|app| {
+            let mut s = String::new();
+            for e in app.game.exits() {
+                s.push('@');
+                s.push_str(e);
+                s.push('\n');
+            }
+            for c in app.game.suggestions() {
+                s.push_str(&c);
+                s.push('\n');
+            }
+            app.ui = s;
+            ptr = app.ui.as_ptr();
+        });
+        ptr
+    }
+
+    #[no_mangle]
+    pub extern "C" fn ui_state_len() -> usize {
+        let mut n = 0;
+        with_app(|app| n = app.ui.len());
+        n
+    }
+
+    /// Finish the typewriter animation immediately.
+    #[no_mangle]
+    pub extern "C" fn skip() {
+        with_app(|app| app.term.flush());
+    }
+
     #[no_mangle]
     pub extern "C" fn scroll(lines: i32) {
         with_app(|app| app.term.scroll(lines));
@@ -158,7 +195,14 @@ mod wasm {
         let status = if left.len() + right.len() + 3 <= cols {
             format!("{}{}{}", left, " ".repeat(cols - left.len() - right.len()), right)
         } else {
-            left
+            // narrow screens: drop the bar graphic, keep money and location
+            let left = format!("SIMP {}%", g.simp);
+            let right = format!("${} @ {}", g.cash, g.room.name());
+            if left.len() + right.len() + 2 <= cols {
+                format!("{}{}{}", left, " ".repeat(cols - left.len() - right.len()), right)
+            } else {
+                format!("{} ${}", left, g.cash)
+            }
         };
         let bar_y = ch * 0.2;
         text(&status, pad_x, bar_y, 0x1A0B2EFF, true);

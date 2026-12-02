@@ -19,6 +19,9 @@ python3 -m http.server -d web 8080  # any static server works
 Then open http://localhost:8080. A prebuilt `.wasm` is committed, so you
 can skip the build and just serve `web/`. GitHub Pages works too.
 
+On phones, tap the buttons under the screen: they change with each room and
+only offer exits that exist. The keyboard button opens the keyboard for typing.
+
 Commands: `N/S/E/W`, `LOOK`, `EXAMINE`, `TAKE`, `BUY`, `USE`, `TALK`,
 `INVENTORY`, `STATS`, `ENDINGS`, `HELP`. Try anything a simp would try.
 There are 7 endings.

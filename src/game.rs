@@ -312,6 +312,113 @@ impl Game {
         self.mode == Mode::Over
     }
 
+    /// The exits from the current room, as direction words ("north", ...).
+    /// Empty outside normal play.
+    pub fn exits(&self) -> Vec<&'static str> {
+        if self.mode != Mode::Playing {
+            return Vec::new();
+        }
+        self.room.exits().iter().map(|(d, _)| d.name()).collect()
+    }
+
+    /// Context-sensitive commands for tap-to-play buttons, most useful first.
+    pub fn suggestions(&self) -> Vec<String> {
+        let mut s: Vec<&str> = Vec::new();
+        match self.mode {
+            Mode::Over => return vec!["RESTART".into(), "ENDINGS".into()],
+            Mode::Finale => {
+                if self.has(Item::Roses) {
+                    s.push("GIVE ROSES");
+                }
+                if self.has(Item::Poem) {
+                    s.push("READ POEM");
+                }
+                if self.tattoo {
+                    s.push("SHOW TATTOO");
+                }
+                s.push("PROPOSE");
+                s.push("LEAVE");
+                return s.into_iter().map(String::from).collect();
+            }
+            Mode::Playing => {}
+        }
+        for &(r, i) in &self.floor {
+            if r == self.room {
+                s.push(match i {
+                    Item::Phone => "TAKE PHONE",
+                    Item::PiggyBank => "TAKE PIGGY BANK",
+                    Item::Poster => "TAKE POSTER",
+                    Item::Pen => "TAKE PEN",
+                    Item::Sunglasses => "TAKE SUNGLASSES",
+                    _ => continue,
+                });
+            }
+        }
+        match self.room {
+            Room::Basement => {
+                if self.has(Item::Poster) && !self.shrine {
+                    s.push("BUILD SHRINE");
+                }
+            }
+            Room::Strip => s.push("TALK"),
+            Room::Beach => {
+                if !self.dug {
+                    s.push("DIG");
+                }
+                s.push("TOUCH GRASS");
+            }
+            Room::Pier => {
+                if self.has(Item::Pen) && !self.has(Item::Poem) {
+                    s.push("WRITE POEM");
+                }
+                s.push("TALK");
+                s.push("FISH");
+            }
+            Room::GasStation => {
+                if !self.has(Item::Roses) {
+                    s.push("BUY ROSES");
+                }
+                if !self.has(Item::SimpEnergy) && !self.drank {
+                    s.push("BUY SIMP ENERGY");
+                }
+                if !self.has(Item::BodySpray) {
+                    s.push("BUY BODY SPRAY");
+                }
+                s.push("TALK");
+            }
+            Room::Gym => {
+                if !self.swole {
+                    s.push("WORKOUT");
+                }
+                s.push("TALK");
+            }
+            Room::Tattoo => {
+                if !self.tattoo {
+                    s.push("TATTOO");
+                }
+                s.push("TALK");
+            }
+            Room::Motel => s.push("KNOCK"),
+        }
+        if !self.piggy_smashed && (self.has(Item::PiggyBank) || self.here(Item::PiggyBank)) {
+            s.push("SMASH PIGGY BANK");
+        }
+        if self.has(Item::SimpEnergy) {
+            s.push("DRINK SIMP ENERGY");
+        }
+        if self.has(Item::Sunglasses) && !self.wearing_shades {
+            s.push("WEAR SUNGLASSES");
+        }
+        if self.has(Item::BodySpray) && !self.sprayed {
+            s.push("SPRAY");
+        }
+        if self.has(Item::Phone) {
+            s.push("REFRESH");
+        }
+        s.extend(["SIMP", "INVENTORY", "STATS", "WAIT", "HELP"]);
+        s.into_iter().map(String::from).collect()
+    }
+
     // ---------------------------------------------------------------- output
 
     fn say(&mut self, style: Style, text: &str) {
@@ -398,6 +505,7 @@ impl Game {
         self.say(Style::Dim, "Type HELP if you're lost. Type anything else if you're down bad.");
         self.blank();
         self.look();
+        self.blank();
     }
 
     // -------------------------------------------------------------- commands
@@ -1345,6 +1453,28 @@ mod tests {
         g.command("restart");
         assert!(!g.is_over());
         assert_eq!(g.endings_found, vec![2]);
+    }
+
+    #[test]
+    fn every_suggestion_is_understood() {
+        let route = [
+            "take phone", "smash piggy bank", "n", "e", "take poster", "take pen", "buy roses",
+            "buy simp energy", "w", "s", "build shrine", "n", "n", "dig", "take sunglasses", "s", "w",
+            "tattoo", "e", "n", "e", "write poem", "w", "s", "e", "s", "workout", "talk", "n", "e",
+            "talk", "w", "w", "talk", "e", "e", "knock",
+        ];
+        for step in 0..=route.len() {
+            let mut g = Game::new(3);
+            run(&mut g, &route[..step]);
+            for sug in g.suggestions() {
+                let mut h = Game::new(3);
+                run(&mut h, &route[..step]);
+                h.out.clear();
+                h.command(&sug);
+                let t = text(&h);
+                assert!(!t.contains("(Type HELP.)"), "step {} '{}' not understood:\n{}", step, sug, t);
+            }
+        }
     }
 
     #[test]

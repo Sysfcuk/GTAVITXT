@@ -2,28 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ff4fa3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Grand Theft Simp VI</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #12051f; overflow: hidden; }
-  #wrap { position: fixed; inset: 0; }
-  canvas { display: block; width: 100%; height: 100%; cursor: text; }
+  html, body {
+    margin: 0; height: 100%; background: #12051f; overflow: hidden;
+    overscroll-behavior: none; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  }
+  #app {
+    position: fixed; left: 0; right: 0; top: 0; height: 100%;
+    display: flex; flex-direction: column;
+    padding-top: env(safe-area-inset-top);
+    box-sizing: border-box;
+  }
+  #term { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: text; touch-action: none; }
   #crt {
-    position: fixed; inset: 0; pointer-events: none;
+    position: absolute; inset: 0; pointer-events: none;
     background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,0.18) 3px);
     box-shadow: inset 0 0 120px rgba(0,0,0,0.75);
   }
+  #bar {
+    flex: none; background: #1a0730; border-top: 1px solid rgba(255,79,163,0.45);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    font: 600 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  #actions {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #actions::-webkit-scrollbar { display: none; }
+  #nav { display: flex; gap: 6px; }
+  button {
+    font: inherit; color: #ffd6ec; background: rgba(255,79,163,0.12);
+    border: 1px solid rgba(255,79,163,0.7); border-radius: 8px;
+    padding: 0 12px; min-height: 40px; white-space: nowrap; flex: none;
+    touch-action: manipulation; cursor: pointer;
+  }
+  button:active { background: rgba(255,79,163,0.4); }
+  #nav button { flex: 1; color: #bffcff; border-color: rgba(45,226,230,0.7); background: rgba(45,226,230,0.1); padding: 0 4px; }
+  #nav button:active { background: rgba(45,226,230,0.35); }
+  #nav button:disabled { opacity: 0.25; }
+  #nav #kb { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
+  #nav #kb.on { background: rgba(255,79,163,0.45); }
   #kbd {
-    position: fixed; left: 0; bottom: 0; width: 1px; height: 1px;
+    position: absolute; left: 0; bottom: 0; width: 1px; height: 1px;
     opacity: 0; border: 0; padding: 0; font-size: 16px; /* 16px stops iOS zooming */
   }
-  #err { position: fixed; inset: 0; display: none; color: #ff4fa3; font: 16px monospace; padding: 2em; }
+  #err { position: fixed; inset: 0; display: none; color: #ff4fa3; font: 16px monospace; padding: 2em; background: #12051f; }
+  @media (pointer: fine) and (min-height: 600px) { button { min-height: 32px; } }
 </style>
 </head>
 <body>
-<div id="wrap"><canvas id="screen"></canvas></div>
-<div id="crt"></div>
-<input id="kbd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+<div id="app">
+  <div id="term">
+    <canvas id="screen"></canvas>
+    <div id="crt"></div>
+    <input id="kbd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Command">
+  </div>
+  <div id="bar">
+    <div id="actions"></div>
+    <div id="nav">
+      <button data-dir="west" aria-label="Go west">&#9664; W</button>
+      <button data-dir="north" aria-label="Go north">&#9650; N</button>
+      <button data-dir="south" aria-label="Go south">&#9660; S</button>
+      <button data-dir="east" aria-label="Go east">E &#9654;</button>
+      <button id="kb" aria-label="Toggle keyboard">&#9000;</button>
+    </div>
+  </div>
+</div>
 <div id="err"></div>
 <script src="main.js"></script>
 </body>
