@@ -1,0 +1,15 @@
+[package]
+name = "grand_theft_simp"
+version = "0.1.0"
+edition = "2021"
+description = "Grand Theft Simp VI - a text adventure parody that runs on a browser canvas"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
