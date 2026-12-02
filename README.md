@@ -16,8 +16,10 @@ Not affiliated with Rockstar Games.
 python3 -m http.server -d web 8080  # any static server works
 ```
 
-Then open http://localhost:8080. A prebuilt `.wasm` is committed, so you
-can skip the build and just serve `web/`. GitHub Pages works too.
+Then open http://localhost:8080. To publish to GitHub Pages, run `./deploy.sh`.
+It builds the game and pushes `web/` to the `gh-pages` branch, tagging file
+links with a version so browsers always load a matching set.
+A prebuilt `.wasm` is committed, so you can also skip the build and just serve `web/`.
 
 On phones, tap the buttons under the screen: they change with each room and
 only offer exits that exist. The keyboard button opens the keyboard for typing.
