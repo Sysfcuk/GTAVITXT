@@ -70,6 +70,24 @@ pub const FX_MOVE: u32 = 2;
 pub const FX_ENDING: u32 = 4;
 pub const FX_FINALE: u32 = 8;
 
+/// Cutscene IDs, played by the browser (see `web/cutscenes.js`).
+pub mod cut {
+    pub const INTRO: u32 = 1;
+    pub const STRIP: u32 = 2;
+    pub const BEACH: u32 = 3;
+    pub const ROSES: u32 = 4;
+    pub const TATTOO: u32 = 5;
+    pub const POEM: u32 = 6;
+    pub const WORKOUT: u32 = 7;
+    pub const SHRINE: u32 = 8;
+    pub const READY: u32 = 9;
+    pub const DOOR: u32 = 10;
+    pub const GAS: u32 = 11;
+    pub const MOTEL: u32 = 12;
+    /// Endings are ENDING_BASE + ending index.
+    pub const ENDING_BASE: u32 = 20;
+}
+
 impl Room {
     pub fn index(self) -> usize {
         ALL_ROOMS.iter().position(|&r| r == self).unwrap()
@@ -263,6 +281,7 @@ pub struct Game {
     pub out: Vec<Line>,
     visited: [bool; 8],
     fx: u32,
+    cutscenes: Vec<u32>,
 }
 
 fn clean(input: &str) -> Vec<String> {
@@ -303,6 +322,7 @@ impl Game {
             out: Vec::new(),
             visited: [false; 8],
             fx: 0,
+            cutscenes: Vec::new(),
         };
         g.reset_world();
         g.intro();
@@ -343,6 +363,15 @@ impl Game {
 
     pub fn visited(&self, room: Room) -> bool {
         self.visited[room.index()]
+    }
+
+    /// The next queued cutscene ID, or 0 if none.
+    pub fn take_cutscene(&mut self) -> u32 {
+        if self.cutscenes.is_empty() {
+            0
+        } else {
+            self.cutscenes.remove(0)
+        }
     }
 
     /// Effect events since the last call, as FX_* bit flags.
@@ -522,6 +551,7 @@ impl Game {
             let msg = format!("[ SIMP METER +{}%  ->  {}% ]", gained, self.simp);
             self.say(Style::Good, &msg);
             if before < SIMP_REQUIRED && self.simp >= SIMP_REQUIRED {
+                self.cutscenes.push(cut::READY);
                 self.say(
                     Style::Lucia,
                     "Your simp aura is now visible from space. You feel a pull toward Room 6 at the Motel Flamingo...",
@@ -545,6 +575,7 @@ impl Game {
     // ----------------------------------------------------------------- intro
 
     fn intro(&mut self) {
+        self.cutscenes.push(cut::INTRO);
         self.say(Style::Lucia, "  ================================");
         self.say(Style::Lucia, "      G R A N D   T H E F T");
         self.say(Style::Title, "         S  I  M  P    V I");
@@ -609,6 +640,7 @@ impl Game {
 
     fn restart(&mut self) {
         self.reset_world();
+        self.cutscenes.push(cut::INTRO);
         self.out.push(Line { text: String::new(), style: Style::Normal });
         self.say(Style::Lucia, "--- NEW GAME (the simping never truly ends) ---");
         self.blank();
@@ -777,6 +809,15 @@ impl Game {
         match dest {
             Some(r) => {
                 self.room = r;
+                if !self.visited[r.index()] {
+                    match r {
+                        Room::Strip => self.cutscenes.push(cut::STRIP),
+                        Room::Beach => self.cutscenes.push(cut::BEACH),
+                        Room::GasStation => self.cutscenes.push(cut::GAS),
+                        Room::Motel => self.cutscenes.push(cut::MOTEL),
+                        _ => {}
+                    }
+                }
                 self.visited[r.index()] = true;
                 self.fx |= FX_MOVE;
                 self.look();
@@ -1016,6 +1057,9 @@ impl Game {
         }
         self.cash -= price;
         self.inv.push(item);
+        if item == Item::Roses {
+            self.cutscenes.push(cut::ROSES);
+        }
         self.p(msg);
         self.p(&format!("(-${}, ${} left)", price, self.cash));
         self.add_simp(simp);
@@ -1166,6 +1210,7 @@ impl Game {
             return;
         }
         self.inv.push(Item::Poem);
+        self.cutscenes.push(cut::POEM);
         self.p("You sit at the end of the pier, the sunset painting the sky Lucia-pink. You write on the back of a receipt:");
         self.blank();
         self.say(Style::Lucia, "  Lucia, Lucia, my heart is a ruin-a,");
@@ -1187,6 +1232,7 @@ impl Game {
             return;
         }
         self.swole = true;
+        self.cutscenes.push(cut::WORKOUT);
         self.p("You hit the weights. Every curl: 'Lu-'. Every rep: '-cia'. The gym bro spots you, tears in his eyes.");
         self.say(Style::Warn, "GYM BRO: 'That's the most beautiful set I've ever seen, bro. She's gonna notice. She HAS to.'");
         self.add_simp(10);
@@ -1210,6 +1256,7 @@ impl Game {
         }
         self.cash -= 35;
         self.tattoo = true;
+        self.cutscenes.push(cut::TATTOO);
         self.p("You sit in the chair. Shaky Dale's gun buzzes. His hand buzzes more. It hurts. It's worth it.");
         self.p("You can't quite see it from this angle, but you're SURE it says LUCIA.");
         self.p(&format!("(-$35, ${} left)", self.cash));
@@ -1241,6 +1288,7 @@ impl Game {
         }
         self.remove(Item::Poster);
         self.shrine = true;
+        self.cutscenes.push(cut::SHRINE);
         self.p("You hang the poster above your gaming chair, surround it with RGB lights and your three best candles.");
         self.say(Style::Lucia, "It is a shrine. It is beautiful. It is deeply concerning.");
         self.p("MOM (from upstairs): 'WHY DO I SMELL CANDLES?'");
@@ -1383,6 +1431,7 @@ impl Game {
             return;
         }
         self.mode = Mode::Finale;
+        self.cutscenes.push(cut::DOOR);
         self.fx |= FX_FINALE;
         self.p("You knock. Three times. Then six more times, because VI.");
         self.p("The door opens.");
@@ -1489,6 +1538,7 @@ impl Game {
     fn ending(&mut self, idx: usize) {
         self.mode = Mode::Over;
         self.fx |= FX_ENDING;
+        self.cutscenes.push(cut::ENDING_BASE + idx as u32);
         let new = !self.endings_found.contains(&idx);
         if new {
             self.endings_found.push(idx);
@@ -1574,6 +1624,26 @@ mod tests {
                 assert!(!t.contains("(Type HELP.)"), "step {} '{}' not understood:\n{}", step, sug, t);
             }
         }
+    }
+
+    #[test]
+    fn cutscenes_fire_in_story_order() {
+        let mut g = Game::new(5);
+        assert_eq!(g.take_cutscene(), cut::INTRO);
+        run(&mut g, &["take phone", "smash piggy bank", "n", "e", "buy roses"]);
+        let mut got = Vec::new();
+        loop {
+            match g.take_cutscene() {
+                0 => break,
+                c => got.push(c),
+            }
+        }
+        assert_eq!(got, vec![cut::STRIP, cut::GAS, cut::ROSES]);
+        run(&mut g, &["w", "e"]);
+        assert_eq!(g.take_cutscene(), 0, "revisits don't replay scenes");
+        run(&mut g, &["w", "n", "touch grass"]);
+        assert_eq!(g.take_cutscene(), cut::BEACH);
+        assert_eq!(g.take_cutscene(), cut::ENDING_BASE + 5);
     }
 
     #[test]

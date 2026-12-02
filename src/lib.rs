@@ -158,6 +158,14 @@ mod wasm {
         n
     }
 
+    /// The next cutscene to play, or 0 when none is queued.
+    #[no_mangle]
+    pub extern "C" fn take_cutscene() -> u32 {
+        let mut id = 0;
+        with_app(|app| id = app.game.take_cutscene());
+        id
+    }
+
     /// Effect events since the last call (FX_* bit flags from the game).
     #[no_mangle]
     pub extern "C" fn take_fx() -> u32 {

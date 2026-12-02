@@ -21,7 +21,17 @@ const main = async () => {
   const dirBtns = [...document.querySelectorAll('#nav button[data-dir]')];
   const FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
   const dec = new TextDecoder();
-  let wasm, fontSize = 16, cellH = 22, textOffset = 3;
+  let wasm, fontSize = 16, cellH = 22, textOffset = 3, cssW = 1, cssH = 1;
+  const scenesBtn = document.getElementById('scenes');
+  let scenesOn = localStorage.getItem('gts-cutscenes') !== 'off';
+  scenesBtn.classList.toggle('on', scenesOn);
+  scenesBtn.addEventListener('click', () => {
+    scenesOn = !scenesOn;
+    localStorage.setItem('gts-cutscenes', scenesOn ? 'on' : 'off');
+    scenesBtn.classList.toggle('on', scenesOn);
+    if (!scenesOn) Cutscenes.clear();
+  });
+  Cutscenes.onStart(() => { fx.flash = Math.max(fx.flash, 0.6); });
 
   const css = (rgba) =>
     `rgba(${rgba >>> 24},${(rgba >>> 16) & 255},${(rgba >>> 8) & 255},${(rgba & 255) / 255})`;
@@ -83,6 +93,7 @@ const main = async () => {
     }
     const dpr = window.devicePixelRatio || 1;
     const w = term.clientWidth, h = term.clientHeight;
+    cssW = w; cssH = h;
     const scale = gl ? Math.min(dpr, 2) : dpr;
     canvas.width = tc.width = Math.round(w * scale);
     canvas.height = tc.height = Math.round(h * scale);
@@ -122,7 +133,10 @@ const main = async () => {
 
   dirBtns.forEach((b) => b.addEventListener('click', () => send(b.dataset.dir)));
   // Keep focus (and the phone keyboard) where it is when tapping buttons.
-  document.getElementById('bar').addEventListener('pointerdown', (e) => e.preventDefault());
+  document.getElementById('bar').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (Cutscenes.active() && e.target !== scenesBtn) Cutscenes.skip();
+  });
 
   wasm.init((Math.random() * 0xffffffff) >>> 0);
   layout();
@@ -137,6 +151,11 @@ const main = async () => {
   const SPECIAL = { Enter: 1, Backspace: 2, ArrowUp: 3, ArrowDown: 4, PageUp: 5, PageDown: 6, Escape: 7 };
   kbd.addEventListener('keydown', (e) => {
     if (e.isComposing) return;
+    if (Cutscenes.active() && !e.metaKey && !e.ctrlKey) {
+      Cutscenes.skip();
+      e.preventDefault();
+      return;
+    }
     if (SPECIAL[e.key]) {
       wasm.key_special(SPECIAL[e.key]);
       if (e.key === 'Enter') refreshButtons();
@@ -148,6 +167,7 @@ const main = async () => {
   });
   // Mobile virtual keyboards often send 'Unidentified' keydowns; read the text instead.
   kbd.addEventListener('input', () => {
+    if (Cutscenes.active()) { Cutscenes.skip(); kbd.value = ''; return; }
     for (const ch of kbd.value) {
       if (ch === '\n') { wasm.key_special(1); refreshButtons(); }
       else wasm.key_char(ch.codePointAt(0));
@@ -180,7 +200,9 @@ const main = async () => {
     if (rows !== 0) { wasm.scroll(rows); dragY += rows * cellH; dragged = true; }
   });
   canvas.addEventListener('pointerup', (e) => {
-    if (!dragged) {
+    if (!dragged && Cutscenes.active()) {
+      Cutscenes.skip();
+    } else if (!dragged) {
       const r = canvas.getBoundingClientRect();
       let x = e.clientX - r.left, y = e.clientY - r.top;
       if (gl) [x, y] = gl.warpPoint(x, y, r.width, r.height);
@@ -199,6 +221,8 @@ const main = async () => {
     const dt = Math.min(0.1, (t - (lastT || t)) / 1000);
     lastT = t;
     wasm.frame(t);
+    for (let id; (id = wasm.take_cutscene());) if (scenesOn) Cutscenes.enqueue(id);
+    Cutscenes.draw(ctx, t / 1000, cssW, cssH);
     const ev = wasm.take_fx();
     if (ev & 1) { fx.flash = Math.max(fx.flash, 0.9); fx.shake = 1; }   // simp meter up
     if (ev & 2) { fx.flash = Math.max(fx.flash, 0.25); }                // moved rooms

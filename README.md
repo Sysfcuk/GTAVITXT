@@ -52,6 +52,12 @@ with a content hash so browsers never mix cached old files with new ones.
   and grain, and flashes or shakes when your simp meter rises or you hit an
   ending. Without WebGL (or with `?nogl` in the URL) it falls back to plain 2D.
   Motion effects switch off if the device asks for reduced motion.
+* Cutscenes: the game queues a scene at story moments: the opening titles,
+  first visits to the Strip, beach, gas station and motel, the roses,
+  tattoo, poem, workout and shrine, hitting 75%, Lucia's door, and all seven
+  endings. `web/cutscenes.js` draws them as original procedural 80s-neon art
+  and fades them over the game, under the same CRT shader. Tap or press any
+  key to skip, or turn them off with the clapperboard button.
 * The mini map shows rooms you've found and fogs the rest. Tap a
   neighbouring room to walk there. Wide screens also get a HUD panel with
   the simp meter, cash and inventory.
