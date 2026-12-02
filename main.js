@@ -51,7 +51,7 @@
   };
 
   try {
-    const url = 'grand_theft_simp.wasm';
+    const url = 'grand_theft_simp.wasm?v=73e64b1784';
     const res = WebAssembly.instantiateStreaming
       ? await WebAssembly.instantiateStreaming(fetch(url), { env }).catch(async () =>
           WebAssembly.instantiate(await (await fetch(url)).arrayBuffer(), { env }))
