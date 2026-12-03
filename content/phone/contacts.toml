@@ -1,0 +1,340 @@
+# THE PHONE: contacts you can CALL (hints, jobs, gossip), texts that come in
+# as the story moves, and Vibez, the city's social feed. Contacts appear
+# when their `when` holds, or as soon as they text you.
+
+[[contact]]
+id = "rosa"
+name = "Abuela Rosa"
+words = ["rosa", "abuela", "grandma"]
+when = ["visited:pawn_shop"]
+
+[[contact.calls]]
+when = ["heat>=3"]
+text = "ABUELA ROSA: Mijo, why do I hear sirens through the phone? Go home. Sleep. Or go see Lazaro behind the Gas 'n' Gulp. A new color fixes everything. Except your face. That's too late."
+
+[[contact.calls]]
+when = ["flag:act3"]
+text = "ABUELA ROSA: Suit. List. Boat. Crew. Then we plan. Then you don't do anything stupid. Then you do something stupid anyway, but a planned stupid. Next: {objective}"
+
+[[contact.calls]]
+text = [
+    "ABUELA ROSA: Mijo. You called. Good. Did you eat? Don't lie. Listen: {objective}",
+    "ABUELA ROSA: You want advice? Here is advice. {objective} Also call your mother. Also buy a better phone, this one sounds like a can.",
+    "ABUELA ROSA: Thirty years I run this shop and nobody calls me just to say hello. You're calling for help. Fine. {objective}",
+]
+
+[[contact]]
+id = "earl"
+name = "Earl"
+words = ["earl"]
+when = ["started:gator_bait"]
+
+[[contact.calls]]
+when = ["active:gator_bait"]
+text = "EARL: Partner! Any news on Sir Chompsalot? He likes his chow, he hates the Swamp Kings, and he's scared of thunder. Find him. Please. I've been crying in the hot tub."
+
+[[contact.calls]]
+text = [
+    "EARL: Partner! I'm in the hot tub. I'm always in the hot tub. Sir Chompsalot says hi. He can't say hi. He's thinking it.",
+    "EARL: You know what the cops can't do? Swim. Well, they can. But they won't. In the Glades. At night. That's my advice. That's all my advice.",
+]
+
+[[contact]]
+id = "tito"
+name = "Tito Two-Phones"
+words = ["tito", "two"]
+when = ["started:two_phones"]
+
+[[contact.calls]]
+when = ["heat>=1", "crew:tito"]
+text = "TITO: Bro, you're glowing on my screen. {heat} stars. If they chase you, call me in the moment. I'll handle it. Once a day. I have a life. I don't, but I could."
+
+[[contact.calls]]
+text = [
+    "TITO: Which phone are you calling? Doesn't matter. Both are me. Next on your list: {objective}",
+    "TITO: I'm in like nine systems right now. Pratt's, the cops', a dating app for boat owners. You need something? Rosa says: {objective}",
+]
+
+[[contact]]
+id = "neon"
+name = "DJ Neon"
+words = ["neon", "dj"]
+when = ["done:velvet_rope"]
+
+[[contact.calls]]
+text = [
+    "DJ NEON: My guy! You hear that? That's the drop. I'm always at the drop. Come by the club. Bring nothing. Bring vibes.",
+    "DJ NEON: Fog machine update: I got a bigger one. It's illegal in four states. Leonida is not one of them. Yet.",
+]
+
+[[contact]]
+id = "marty"
+name = "Marty (DO NOT ANSWER)"
+words = ["marty"]
+when = ["flag:robbed_gas"]
+
+[[contact.calls]]
+text = [
+    "MARTY: ...Hello? Who is... is this the banana guy? How did you get this number? Please stop calling the store. I'm getting a dog.",
+    "MARTY: (whispering) If you rob me again, can you do it on a Tuesday? Tuesdays I'm alone. Thursdays my nephew works, and he's in a band, and he'll write a song about it.",
+]
+
+[[contact]]
+id = "reyes"
+name = "Capt. Reyes"
+words = ["reyes", "captain", "dolores"]
+when = ["visited:police_hq"]
+
+[[contact.calls]]
+text = "CAPT. REYES: This is a police line. I know your voice. Anything you'd like to donate to the Policeman's Ball, you donate in person. To me. At HQ. Click."
+
+[[contact]]
+id = "lazaro"
+name = "Lazaro (Spray & Pray)"
+words = ["lazaro", "spray", "painter"]
+when = ["visited:spray_shop"]
+
+[[contact.calls]]
+when = ["heat>=1"]
+text = "LAZARO: I can hear it in your voice. You're hot. Come by. Behind the Gas 'n' Gulp. A hundred dollars, ninety seconds, and you were never there."
+
+[[contact.calls]]
+text = "LAZARO: You're clean. Why are you calling me? Are you lonely? ...Me too, papi. Me too. Come by anyway. I'll show you a new beige."
+
+[[contact]]
+id = "lucia"
+name = "Lucia"
+words = ["lucia"]
+
+[[contact.calls]]
+once = true
+text = '''
+The phone rings four times. Then:
+LUCIA: ...Who is this?
+@dim You open your mouth. Nothing comes out. Then everything comes out.
+LUCIA: Billboard guy? You're BILLBOARD GUY? How did you get this number? ...Don't answer that. Don't call this number.
+@dim She doesn't hang up for four more seconds. You count them. You will count them for the rest of your life.
+'''
+effects = ["notice+3", "fx:love"]
+
+[[contact.calls]]
+text = [
+    "The phone rings. And rings. Then a voicemail: 'It's Lucia. Don't leave a message.' You don't. You do. You delete it. You leave another one.",
+    "Straight to voicemail. Her greeting is just the sound of a car door closing and an engine starting. You listen to it three times.",
+]
+
+[[contact]]
+id = "jason"
+name = "Jason"
+words = ["jason", "cousin"]
+
+[[contact.calls]]
+text = "JASON: ...\n@dim He doesn't say anything. You can hear him breathing. Calmly. Like a man who's very good at waiting. You hang up first."
+
+# ---------------------------------------------------------------- texts as the story moves
+
+[[trigger]]
+id = "text_wheels"
+when = ["done:wheels"]
+effects = ["text:rosa|The dentist is crying in my parking lot. You did good, mijo. Now go make some real money."]
+
+[[trigger]]
+id = "text_act2"
+when = ["flag:act2"]
+effects = ["text:rosa|Mijo. Three things. Earl in the Palmetto Glades lost his gator. Tito on Banker's Row lost his phone. And come see me about a container. Busy, busy.", "text:neon|LEGEND. the speakers SLAP. drinks on me forever (two drinks)"]
+
+[[trigger]]
+id = "text_gator"
+when = ["done:gator_bait"]
+effects = ["text:earl|sir chompsalot says thank you. he cant text. im texting for him. (gator noises)"]
+
+[[trigger]]
+id = "text_empire"
+when = ["done:empire"]
+effects = ["text:benny|Boss, it's Benny. I manage your places now. Rosa set it up. If the Swamp Kings come around, I text you, you come running. Deal."]
+
+[[trigger]]
+id = "text_act3"
+when = ["flag:act3"]
+effects = ["text:neon|big party at pratt's mansion. i'm spinning. come find me at the gates. wear something that isn't that."]
+
+# Her number: once she's heard enough about you.
+[[trigger]]
+id = "lucia_texts"
+when = ["notice>=60"]
+text = "@lucia Your phone buzzes. Unknown number."
+effects = ["set:lucia_number", "text:lucia|ok who is this guy. the billboard. the song. the 'luchia' tattoo?? my friend sent me ALL of it. are you ok", "fx:love"]
+
+[[trigger]]
+id = "jason_texts"
+when = ["flag:lucia_number", "notice>=75"]
+effects = ["text:jason|This is Jason. Her cousin. Stop."]
+
+# ---------------------------------------------------------------- Vibez: the city talks
+
+[[trigger]]
+id = "vibez_banana"
+when = ["flag:robbed_gas"]
+effects = ["post:@ViceScanner|Gas 'n' Gulp on Flamingo Ave held up with a BANANA. Suspect described as 'hopeful.' #FloridaMan"]
+
+[[trigger]]
+id = "vibez_dentist"
+when = ["flag:has_car"]
+effects = ["post:@DrMilesDDS|if anyone sees a red '86 Stallion please return it, no questions asked. my wife doesn't know about it. please. PLEASE"]
+
+[[trigger]]
+id = "vibez_tattoo"
+when = ["flag:tattooed"]
+effects = ["post:@ShakyDaleInk|fresh piece today!! client asked for LUCIA. got LUCHIA. he said it's fine. it's fine."]
+
+[[trigger]]
+id = "vibez_gator"
+when = ["done:gator_bait"]
+effects = ["post:@BigWadeKGTR|SIR CHOMPSALOT IS HOME. I'm not crying, you're crying. #GatorRock"]
+
+[[trigger]]
+id = "vibez_phones"
+when = ["done:two_phones"]
+effects = ["post:@TitoTwoPhones|i'm back. tell your friends. don't tell your friends."]
+
+[[trigger]]
+id = "vibez_song"
+when = ["flag:dedicated"]
+effects = ["post:@ClubVelvetVC|tonight a man dedicated a song to 'lucia' and cried during the bridge. we love our customers"]
+
+[[trigger]]
+id = "vibez_kingpin"
+when = ["rep>=155"]
+effects = ["post:@ViceScanner|They're calling him the Kingpin of Vice City. Came in on the 9pm bus with $20. Now he owns half of Flamingo Heights. Thread:"]
+
+# ---------------------------------------------------------------- @pinkneon: her account
+# Each of her posts can be replied to once. How she reacts depends on her
+# Notice. Reply too much and she blocks you (until you sleep).
+
+[[trigger]]
+id = "lucia_post_billboard"
+when = ["flag:billboard"]
+effects = ["post:@pinkneon|someone in this city put my name on a billboard. it doesn't even have a phone number. amateur.", "set:lucia_post", "unset:replied"]
+
+[[trigger]]
+id = "lucia_post_container"
+when = ["done:container_six"]
+effects = ["post:@pinkneon|heard someone finally opened container VI. we checked it last year, babe. it's perfume.", "set:lucia_post", "unset:replied"]
+
+[[trigger]]
+id = "lucia_post_empire"
+when = ["done:empire"]
+effects = ["post:@pinkneon|somebody's buying up vice city one sad business at a time. a laundromat?? ok mogul.", "set:lucia_post", "unset:replied"]
+
+[[trigger]]
+id = "lucia_post_act3"
+when = ["flag:act3"]
+effects = ["post:@pinkneon|big night coming. dress code: linen. bring a getaway.", "set:lucia_post", "unset:replied"]
+
+[[action]]
+id = "reply_blocked_now"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+button = "REPLY TO LUCIA"
+when = ["flag:lucia_post", "flag:replied", "replies>=2", "!flag:lucia_blocked"]
+priority = 4
+text = "You reply a third time. Then you notice the little grey lock. She's blocked you.\n@dim (She'll probably unblock you tomorrow. People who block you three times a week usually do.)"
+effects = ["notice-5", "set:lucia_blocked", "unset:lucia_post", "post:@pinkneon|blocking someone for replying three times in an hour. growth."]
+
+[[action]]
+id = "reply_again"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+button = "REPLY TO LUCIA"
+when = ["flag:lucia_post", "flag:replied", "!flag:lucia_blocked"]
+priority = 3
+text = [
+    "You reply again. Just to clarify your last reply. Your reply to your reply has more words than her post.",
+    "You reply again, with a GIF this time. The GIF is of a man looking out a rain-streaked window. You think it says a lot. It says too much.",
+]
+effects = ["replies+1"]
+
+[[action]]
+id = "reply_liked"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+button = "REPLY TO LUCIA"
+when = ["flag:lucia_post", "!flag:replied", "notice>=60", "!flag:lucia_blocked"]
+priority = 2
+text = "You type something short and cool. You delete it. You type something shorter and cooler. Send.\n@lucia A heart appears under it. @pinkneon liked your reply.\n@dim You put the phone face down on the table, then pick it up again, to check if it's still true. It is."
+effects = ["set:replied", "replies+1", "notice+4", "fx:love"]
+
+[[action]]
+id = "reply_seen"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+button = "REPLY TO LUCIA"
+when = ["flag:lucia_post", "!flag:replied", "notice>=25", "!flag:lucia_blocked"]
+priority = 1
+text = "You reply. Four minutes later, under your reply: a single eye emoji. From her. Nobody knows what it means. You will think about it for a week."
+effects = ["set:replied", "replies+1", "notice+2"]
+
+[[action]]
+id = "reply_ignored"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+button = "REPLY TO LUCIA"
+when = ["flag:lucia_post", "!flag:replied", "!flag:lucia_blocked"]
+text = "You reply. Your reply sinks below nine thousand others, most of them from accounts with no profile picture, all of them saying 'queen.' You are one of many. For now."
+effects = ["set:replied", "replies+1", "notice+1"]
+
+[[action]]
+id = "reply_while_blocked"
+verbs = ["reply", "reply lucia", "comment", "reply to lucia", "dm"]
+when = ["flag:lucia_blocked"]
+priority = 5
+text = "You're blocked. Her profile is just a grey circle now. You stare at the grey circle. The grey circle does not stare back. (Sleep it off. She usually unblocks by morning.)"
+
+# ---------------------------------------------------------------- Vibez: background noise
+
+[[event]]
+id = "vibez_florida"
+on = "tick"
+chance = 3
+once = true
+effects = ["post:@FloridaManDaily|Florida Man arrested for teaching iguanas to 'stand up for themselves'"]
+
+[[event]]
+id = "vibez_weather"
+on = "tick"
+chance = 3
+once = true
+effects = ["post:@LeonidaWeather|Today's forecast: hot. Tomorrow: hotter. The day after: we don't want to talk about it."]
+
+[[event]]
+id = "vibez_kevin"
+on = "tick"
+when = ["day>=2"]
+chance = 3
+once = true
+effects = ["post:@kevin2031|guys trust me it's going to be worth the wait. i can't say more. i've said too much"]
+
+[[event]]
+id = "vibez_pratt"
+on = "tick"
+when = ["flag:act2"]
+chance = 3
+once = true
+effects = ["post:@KingsleyPratt|Another beautiful day in MY city. Grateful. Blessed. Not under investigation."]
+
+[[event]]
+id = "vibez_traffic"
+on = "tick"
+chance = 3
+once = true
+effects = ["post:@ViceTraffic|Glades Highway closed both directions: gator. He's fine. Traffic is not."]
+
+[[event]]
+id = "vibez_lucia_selfie"
+on = "tick"
+when = ["flag:act2"]
+chance = 3
+once = true
+effects = ["post:@pinkneon|sunset > people", "set:lucia_post", "unset:replied"]
+
+[[event]]
+id = "rosa_checkin"
+on = "tick"
+when = ["visited:pawn_shop", "time:day"]
+chance = 3
+effects = ["text:rosa|did you eat"]

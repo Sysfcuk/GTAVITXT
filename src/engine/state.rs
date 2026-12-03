@@ -20,6 +20,17 @@ pub enum Loc {
     Gone,
 }
 
+/// A phone message: a text from a contact, or a post on the social feed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Msg {
+    /// 'T' text, 'P' post.
+    pub kind: char,
+    /// Contact id for texts; the author's handle for posts.
+    pub from: String,
+    pub body: String,
+    pub unread: bool,
+}
+
 #[derive(Clone)]
 pub struct State {
     pub room: usize,
@@ -36,8 +47,24 @@ pub struct State {
     pub fired: BTreeSet<usize>,
     pub used_actions: BTreeSet<usize>,
     pub used_talk: BTreeSet<(usize, usize)>,
+    /// Phone calls already made, for `once` call entries: (contact, entry).
+    pub used_calls: BTreeSet<(usize, usize)>,
     pub mode: Mode,
     pub turns: i64,
+    /// Minutes since midnight on the first day.
+    pub minutes: i64,
+    /// Car radio station (None = off) and whether you're sitting in the car.
+    pub station: Option<usize>,
+    pub in_car: bool,
+    /// Reactive radio lines already played: (station, line).
+    pub heard: BTreeSet<(usize, usize)>,
+    /// An encounter in progress: (event, room).
+    pub encounter: Option<(usize, usize)>,
+    pub events_seen: BTreeSet<usize>,
+    pub last_event: i64,
+    pub phone: Vec<Msg>,
+    pub found: BTreeSet<usize>,
+    pub collected: BTreeSet<usize>,
 }
 
 impl State {
@@ -64,8 +91,19 @@ impl State {
             fired: BTreeSet::new(),
             used_actions: BTreeSet::new(),
             used_talk: BTreeSet::new(),
+            used_calls: BTreeSet::new(),
             mode: Mode::Playing,
             turns: 0,
+            minutes: w.game().start_hour * 60,
+            station: if w.stations.is_empty() { None } else { Some(0) },
+            in_car: false,
+            heard: BTreeSet::new(),
+            encounter: None,
+            events_seen: BTreeSet::new(),
+            last_event: -100,
+            phone: Vec::new(),
+            found: BTreeSet::new(),
+            collected: BTreeSet::new(),
         }
     }
 
@@ -113,11 +151,42 @@ impl State {
         for &(n, t) in &self.used_talk {
             s += &format!("talked {} {}\n", w.npcs[n].id, t);
         }
+        for &(c, t) in &self.used_calls {
+            s += &format!("called {} {}\n", w.contacts[c].id, t);
+        }
         if let Mode::Choosing(c) = self.mode {
             s += &format!("choosing {}\n", w.choices[c].id);
         }
         if self.mode == Mode::Over {
             s += "over\n";
+        }
+        s += &format!("clock {}\n", self.minutes);
+        match self.station {
+            Some(i) => s += &format!("station {}\n", w.stations[i].id),
+            None => s += "station off\n",
+        }
+        if self.in_car {
+            s += "in_car\n";
+        }
+        for &(st, l) in &self.heard {
+            s += &format!("heard {} {}\n", w.stations[st].id, l);
+        }
+        if let Some((e, r)) = self.encounter {
+            s += &format!("encounter {} {}\n", w.events[e].id, w.rooms[r].id);
+        }
+        for &e in &self.events_seen {
+            s += &format!("event {}\n", w.events[e].id);
+        }
+        s += &format!("last_event {}\n", self.last_event);
+        for m in &self.phone {
+            // Message text never contains newlines or tabs (see Engine::message).
+            s += &format!("msg {}\t{}\t{}\t{}\n", m.kind, m.from, m.unread as u8, m.body);
+        }
+        for &f in &self.found {
+            s += &format!("found_secret {}\n", w.secrets[f].id);
+        }
+        for &c in &self.collected {
+            s += &format!("collected {}\n", w.collections[c].id);
         }
         s
     }
@@ -200,12 +269,55 @@ impl State {
                         st.used_talk.insert((n, t));
                     }
                 }
+                "called" => {
+                    if let (Some(c), Ok(t)) = (w.find("contact", a), b.parse()) {
+                        st.used_calls.insert((c, t));
+                    }
+                }
                 "choosing" => {
                     if let Some(c) = w.find("choice", a) {
                         st.mode = Mode::Choosing(c);
                     }
                 }
                 "over" => st.mode = Mode::Over,
+                "clock" => st.minutes = a.parse().unwrap_or(st.minutes),
+                "station" => st.station = w.find("station", a),
+                "in_car" => st.in_car = true,
+                "heard" => {
+                    if let (Some(s), Ok(l)) = (w.find("station", a), b.parse()) {
+                        st.heard.insert((s, l));
+                    }
+                }
+                "encounter" => {
+                    if let (Some(e), Some(r)) = (w.find("event", a), w.find("room", b)) {
+                        st.encounter = Some((e, r));
+                    }
+                }
+                "event" => {
+                    if let Some(e) = w.find("event", a) {
+                        st.events_seen.insert(e);
+                    }
+                }
+                "last_event" => st.last_event = a.parse().unwrap_or(-100),
+                "msg" => {
+                    let rest = line.strip_prefix("msg ").unwrap_or("");
+                    let mut f = rest.splitn(4, '\t');
+                    if let (Some(k), Some(from), Some(u), Some(body)) = (f.next(), f.next(), f.next(), f.next()) {
+                        if let Some(kind) = k.chars().next() {
+                            st.phone.push(Msg { kind, from: from.into(), body: body.into(), unread: u == "1" });
+                        }
+                    }
+                }
+                "found_secret" => {
+                    if let Some(i) = w.find("secret", a) {
+                        st.found.insert(i);
+                    }
+                }
+                "collected" => {
+                    if let Some(i) = w.find("collection", a) {
+                        st.collected.insert(i);
+                    }
+                }
                 _ => {}
             }
         }

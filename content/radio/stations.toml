@@ -1,0 +1,212 @@
+# THE RADIO. Every DRIVE plays a segment of whatever's on: a reactive line
+# if the station has something to say about what you've done, otherwise
+# chatter, a song, or an ad. RADIO / CHANGE STATION / RADIO OFF in your car
+# (on a district's main street). All stations, hosts, songs and ads are
+# made up.
+
+[[station]]
+id = "wave"
+name = "WAVE 88.6"
+tag = "Synthwave, all night long"
+host = "Midnight Ricky"
+music = "wave"
+words = ["wave", "88", "synthwave", "ricky"]
+songs = [
+    "Laser Lagoon - 'Pastel Hearts'",
+    "The Velvet Tide - 'Neon Confession'",
+    "Miami Static - 'Rearview Romance'",
+    "Kassette Kid - 'Sunset Never Ends'",
+    "Dana Vex - 'Chrome Tears'",
+    "Night Driver 3000 - 'Overdrive (In My Heart)'",
+    "Palm Wire - 'Lucy in the Rearview'",
+]
+
+[[station.lines]]
+text = [
+    "MIDNIGHT RICKY: This is WAVE 88.6, and if you're driving alone tonight with somebody on your mind... same, buddy. Same.",
+    "MIDNIGHT RICKY: It's always 1986 somewhere, and that somewhere is this frequency. Keep your eyes on the road and your heart on the dashboard.",
+    "MIDNIGHT RICKY: A listener writes: 'Ricky, how do I get someone to notice me?' Friend. You become a song. That's the only way.",
+    "MIDNIGHT RICKY: Coming up, forty minutes of uninterrupted synth. Interrupted only by me. Talking about the synth.",
+]
+
+[[station.lines]]
+when = ["flag:robbed_gas"]
+text = "MIDNIGHT RICKY: Word on the street: somebody held up the Gas 'n' Gulp on Flamingo Avenue with a BANANA. I don't condone it. I do respect the commitment to a bit. This next one's for the banana man."
+
+[[station.lines]]
+when = ["flag:billboard"]
+text = "MIDNIGHT RICKY: Shout-out to whoever rented the billboard on the Neon Mile to tell some woman named Lucia they're 'becoming somebody.' Brother. We are ALL becoming somebody. Some of us just have bigger billboards."
+
+[[station.lines]]
+when = ["owns:club_velvet"]
+text = "MIDNIGHT RICKY: Rumor is Club Velvet's got a new owner, and the first thing he did was make the fog machine bigger. A man of vision. WAVE 88.6 salutes you."
+
+[[station.lines]]
+when = ["flag:act3"]
+text = "MIDNIGHT RICKY: Big party out in Coral Keys tonight. Kingsley Pratt's place. I wasn't invited. Nobody I know was invited. If you were invited... call the station. Tell me what the shrimp is like."
+
+[[station.lines]]
+when = ["rep>=155"]
+text = "MIDNIGHT RICKY: They're calling him the Kingpin of Vice City now. Came in on a bus, they say. Twenty bucks and a notebook. If you're out there, buddy... this whole night is for you."
+
+[[station]]
+id = "ritmo"
+name = "RITMO 104.1"
+tag = "Freestyle, bachata, corazon"
+host = "Marisol 'La Reina' Vega"
+music = "freestyle"
+words = ["ritmo", "104", "freestyle", "latin", "marisol"]
+songs = [
+    "Lisa Lux - 'Dancing On Your Heart'",
+    "Corazon Electronico - 'Llamame (Call Me Back)'",
+    "Nina & The Night Shift - 'Te Quiero (Club Mix)'",
+    "Coco Rio - 'Boys Like You'",
+    "Sabor Sintetico - 'Midnight Ocean Drive'",
+    "Ritmo Kids - 'Don't Leave Me On Read'",
+]
+
+[[station.lines]]
+text = [
+    "MARISOL: Ritmo 104.1, mi gente! If your heart is broken tonight, good. Broken hearts dance better. This is for you.",
+    "MARISOL: A caller says her boyfriend only texts 'wyd' at 2am. Mija. Block him. Then dance. In that order.",
+    "MARISOL: It is HOT in Vice City tonight, and I don't mean the weather. Okay, I also mean the weather. It's 91 degrees at midnight. Why do we live here.",
+]
+
+[[station.lines]]
+when = ["flag:dedicated"]
+text = "MARISOL: Okay, I have a dedication from Club Velvet. He says: 'Lucia, this one's for you.' Papi. She's not listening. But I am. And I think it's beautiful. Don't do it again."
+
+[[station.lines]]
+when = ["done:wheels"]
+text = "MARISOL: Shout-out to the dentist in Flamingo Heights who called in crying about his stolen Stallion. Honey, you were cheating on your wife with a CAR. Karma has a candy-apple paint job."
+
+[[station.lines]]
+when = ["done:empire"]
+text = "MARISOL: My cousin works at Suds City, and she says the new boss is nice, he tips, and he has a photo of a woman taped inside his wallet. Ay. The good ones are always obsessed with someone."
+
+[[station.lines]]
+when = ["notice>=80"]
+text = "MARISOL: You know what? I heard a rumor tonight. I heard a certain woman in pink has been asking around about a certain man from the news. That's all I'll say. That's all I CAN say. Dance!"
+
+[[station]]
+id = "kgtr"
+name = "KGTR 97.3"
+tag = "Gator Rock: swamp rock for swamp people"
+host = "Big Wade Boudreaux"
+music = "rock"
+words = ["kgtr", "97", "rock", "gator", "wade", "swamp"]
+songs = [
+    "Gatorhide - 'Mud In My Veins'",
+    "The Shotgun Wedding Band - 'Airboat Annie'",
+    "Sawgrass Sinners - 'Hurricane Heart'",
+    "Big Cypress Revival - 'My Truck Is My Therapist'",
+    "Muddy Mama - 'Don't Feed The Gators (Feed Me)'",
+]
+
+[[station.lines]]
+text = [
+    "BIG WADE: KGTR 97.3, Gator Rock. If it ain't loud, it ain't country, and if it ain't swamp, it ain't us. Here's one for the airboat crowd.",
+    "BIG WADE: Reminder from the Parks Department: do not hug the alligators. Folks. FOLKS. We've talked about this.",
+    "BIG WADE: Traffic report: there's a gator on Glades Highway. He's not moving. Neither should you. Respect the gator.",
+]
+
+[[station.lines]]
+when = ["done:gator_bait"]
+text = "BIG WADE: Y'all, I'm gettin' emotional. Sir Chompsalot is HOME. Earl's gator, stolen by the Swamp Kings, brought back by some city boy in nice shoes. That's what Leonida's about. This one's for Earl. And the city boy. Mostly Earl."
+
+[[station.lines]]
+when = ["owns:bait_shop"]
+text = "BIG WADE: The Bait & Switch is under new management, and I gotta say, the crickets have never been livelier. Some fella from the city. Pays cash. We like him."
+
+[[station.lines]]
+when = ["crew_size>=3"]
+text = "BIG WADE: Heard there's a crew running Vice City now. A hacker, a DJ, and Earl. EARL. If Earl's in your crew, you're either a genius or a lunatic, and in my experience, that's the same thing."
+
+[[station]]
+id = "talk"
+name = "TALK LEONIDA 1210 AM"
+tag = "The Voice of Reason"
+host = "Dale Pruitt"
+music = "talk"
+words = ["talk", "1210", "am", "dale", "pruitt", "news"]
+
+[[station.lines]]
+text = [
+    "DALE PRUITT: You're listening to the Voice of Reason. Caller, you're on the air. CALLER: Yeah, hi, I think birds are government drones. DALE: Interesting. Next caller.",
+    "DALE PRUITT: Folks, the price of a gallon of milk in Vice City is now nine dollars. Nine! I remember when milk was free. You just took it from the cow. Nobody stopped you.",
+    "DALE PRUITT: Caller, go ahead. CALLER: Dale, when is the big video game coming out? DALE: Sir, this is a news program. CALLER: ...But when though. DALE: Next caller.",
+    "DALE PRUITT: Today's topic: is Florida Man one man, or is he all of us? Phone lines are open. They've been open for six hours. Please stop calling about the iguana.",
+]
+
+[[station.lines]]
+when = ["flag:robbed_gas"]
+text = "DALE PRUITT: Caller, you're on. CALLER: Dale, my cousin Marty works at the Gas 'n' Gulp and a man robbed him with a BANANA. DALE: A banana. CALLER: He said it looked loaded. DALE: Folks, check your fruit bowls."
+
+[[station.lines]]
+when = ["heat>=3"]
+text = "DALE PRUITT: Breaking: police are asking the public for help finding a suspect described as 'determined, a little sweaty, and clearly going through something.' If you see him, do not approach. Do not make eye contact. He may try to tell you about a woman."
+
+[[station.lines]]
+when = ["done:container_six"]
+text = "DALE PRUITT: Container VI, sitting in Port Gator for YEARS, finally opened. The whole city waited. And what was inside? Perfume. Knockoff perfume. Folks, if that isn't a metaphor for something, I don't know what is. Lines are open."
+
+[[station.lines]]
+when = ["done:two_phones"]
+text = "DALE PRUITT: The police evidence room was raided during a FIRE DRILL. The only thing taken: a phone. One phone. The Chief says it's 'not a big deal.' Folks, it's always a big deal when they say it's not a big deal."
+
+[[station.lines]]
+when = ["tags>=6"]
+text = "DALE PRUITT: Somebody's been spray-painting 'VI' all over Vice City. Six of them found so far. Is it a gang? A cult? A marketing campaign? CALLER: It's from the future, Dale. DALE: Sir, you call every day."
+
+[[station.lines]]
+when = ["done:blueprints"]
+text = "DALE PRUITT: That couple robbed the Leonida Savings & Loan again. And again: nothing in the vault. So where IS the money, folks? Where does Kingsley Pratt keep it? I'm just asking questions. I'm a man who asks questions."
+
+[[station.lines]]
+when = ["owned>=3"]
+text = "DALE PRUITT: Somebody is buying up Vice City one sad business at a time. A laundromat. A bait shop. Folks, I don't know who this is, but I want him to buy my radio station. Call me."
+
+# ---------------------------------------------------------------- ads
+
+[[ad]]
+id = "ad_sunshine"
+text = "AD: Sunshine Autos on Banker's Row! Bad credit? No credit? Wanted in three states? WE FINANCE ANYONE. Ask for Gary. Gary's always here. Gary lives here."
+
+[[ad]]
+id = "ad_spray"
+text = "AD: (sound of a spray can) Feeling hot? Lazaro at SPRAY & PRAY makes your car a whole new car in ninety seconds. New color, new you, no questions. Behind the Gas 'n' Gulp. Ask for 'the usual.'"
+
+[[ad]]
+id = "ad_waiting"
+text = "AD: Are you waiting for something? Has it been years? Do you refresh a page every morning? You're not alone. STOP WAITING ANONYMOUS meets Tuesdays. Or it will. Soon. We don't have a date yet."
+
+[[ad]]
+id = "ad_perfume"
+when = ["done:container_six"]
+text = "AD: (sultry saxophone) Eau de Lucia. Notes of cherry, gunpowder, and a getaway car at dawn. Smell like someone who doesn't need you. Available wherever containers fall off ships."
+
+[[ad]]
+id = "ad_gym"
+text = "AD: The Iron Flamingo Gym, Vice Beach! Chad says: 'You can't spell CHAD without... okay, you can, but you shouldn't.' First week free. Second week mandatory."
+
+[[ad]]
+id = "ad_vibez"
+text = "AD: Vibez! The app where everyone you know posts about everyone you don't. Now with 40% fewer bots. The other 60% have feelings now. Download Vibez."
+
+[[ad]]
+id = "ad_ink"
+text = "AD: Regret Ink, Vice Beach. Spelling checked at no extra charge! (Spelling check available from next month.) Ask for Shaky Dale. His hands are fine now. Mostly."
+
+[[ad]]
+id = "ad_pratt"
+when = ["flag:act2"]
+text = "AD: Pratt Properties. Kingsley Pratt built Leonida. Kingsley Pratt owns Leonida. Kingsley Pratt has never been indicted. Pratt Properties: Trust Is Our Middle Name. (Our actual middle name is pending litigation.)"
+
+[[ad]]
+id = "ad_greg"
+when = ["started:pelican_case"]
+text = "AD: Hurt by a pelican? Wronged by a gull? GATOR GREG, ATTORNEY AT LAW, fights for YOU. He's never lost a case he didn't start. Call 1-800-GATOR-LAW."
+
+[[ad]]
+id = "ad_mango"
+text = "AD: This message is brought to you by mangoes. Just mangoes. Nobody paid for this. A man left a bag of mangoes at the station and we felt we owed him."

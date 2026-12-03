@@ -50,6 +50,67 @@
   #nav button:disabled { opacity: 0.25; }
   #nav #kb { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
   #nav #kb.on, #nav #scenes.on, #nav #sound.on { background: rgba(255,79,163,0.45); }
+  #nav #phonebtn { flex: 0 0 52px; position: relative; color: #bffcff; }
+  #nav #phonebtn.buzz { animation: buzz 0.5s 2; }
+  @keyframes buzz { 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
+  .badge {
+    position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; border-radius: 9px;
+    background: #ff2a6d; color: #fff; font: 700 11px/18px ui-monospace, monospace; padding: 0 4px; box-sizing: border-box;
+    box-shadow: 0 0 8px #ff2a6d; pointer-events: none;
+  }
+  .badge:empty { display: none; }
+
+  /* the phone */
+  #phone {
+    position: absolute; right: 12px; bottom: 12px; top: 12px; width: min(360px, calc(100% - 24px));
+    display: none; flex-direction: column; overflow: hidden; z-index: 5;
+    background: linear-gradient(#1c0833, #0d0219); color: #f3e9ff;
+    border: 2px solid rgba(255,79,163,0.85); border-radius: 26px;
+    box-shadow: 0 0 30px rgba(255,79,163,0.45), inset 0 0 0 6px #05010a;
+    font: 14px/1.35 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    -webkit-user-select: text; user-select: text;
+  }
+  #phone.open { display: flex; animation: slideup 0.22s ease-out; }
+  @keyframes slideup { from { transform: translateY(40px); opacity: 0; } }
+  #phone header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; color: #9a92be; font-size: 12px; }
+  #phone header b { color: #2de2e6; font-size: 13px; letter-spacing: 1px; }
+  #phone header .sp { flex: 1; }
+  #phone header button { min-height: 30px; padding: 0 10px; }
+  #phone nav { display: flex; gap: 4px; padding: 6px 10px; }
+  #phone nav button { flex: 1; position: relative; min-height: 34px; padding: 0 4px; font-size: 12px;
+    color: #bffcff; border-color: rgba(45,226,230,0.5); background: transparent; }
+  #phone nav button.on { background: rgba(45,226,230,0.22); border-color: #2de2e6; }
+  #phone .list { flex: 1; overflow-y: auto; padding: 6px 12px 14px; -webkit-overflow-scrolling: touch; }
+  #phone .row { display: flex; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid rgba(255,255,255,0.07); cursor: pointer; }
+  #phone .row:active { background: rgba(255,79,163,0.12); }
+  #phone .av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; color: #12051f; }
+  #phone .who { flex: 1; min-width: 0; }
+  #phone .who b { display: block; color: #ffd6ec; }
+  #phone .who span { display: block; color: #9a92be; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #phone .row.new .who b::after { content: ' \25CF'; color: #ff2a6d; }
+  #phone .row button { min-height: 30px; padding: 0 10px; font-size: 12px; }
+  #phone .bubble { background: rgba(45,226,230,0.13); border: 1px solid rgba(45,226,230,0.35); border-radius: 14px 14px 14px 4px;
+    padding: 8px 11px; margin: 8px 30px 0 0; }
+  #phone .post { border: 1px solid rgba(255,79,163,0.35); border-radius: 14px; padding: 10px 12px; margin-top: 10px; background: rgba(255,79,163,0.07); }
+  #phone .post b { color: #ff4fa3; }
+  #phone .post .meta { color: #9a92be; font-size: 11px; margin-top: 6px; }
+  #phone .empty { color: #9a92be; padding: 24px 8px; text-align: center; }
+  #phone .back { margin-bottom: 4px; }
+  #phone .callbar { padding: 10px 12px 14px; display: flex; }
+  #phone .callbar[hidden] { display: none; }
+  #phone .callbar button { flex: 1; color: #7cffb2; border-color: rgba(124,255,178,0.7); background: rgba(124,255,178,0.1); }
+
+  /* the car radio's now-playing card */
+  #toast {
+    position: absolute; left: 50%; top: 14px; transform: translate(-50%, -30px); opacity: 0;
+    max-width: min(520px, calc(100% - 24px)); padding: 8px 14px; border-radius: 10px; z-index: 4;
+    background: rgba(5,1,10,0.88); border: 1px solid #ffb86b; color: #ffe2bf; pointer-events: none;
+    font: 600 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    box-shadow: 0 0 18px rgba(255,184,107,0.35); transition: opacity 0.3s, transform 0.3s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast b { color: #ffd166; }
   #nav #scenes, #nav #sound { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
   #kbd {
     position: absolute; left: 0; bottom: 0; width: 1px; height: 1px;
@@ -57,6 +118,7 @@
   }
   #err { position: fixed; inset: 0; display: none; color: #ff4fa3; font: 16px monospace; padding: 2em; background: #12051f; }
   @media (pointer: fine) and (min-height: 600px) { button { min-height: 32px; } }
+  @media (max-width: 420px) { #nav #kb, #nav #scenes, #nav #sound, #nav #phonebtn { flex-basis: 40px; padding: 0; } #nav { gap: 4px; } }
 </style>
 </head>
 <body>
@@ -64,6 +126,17 @@
   <div id="term">
     <canvas id="screen"></canvas>
     <div id="crt"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="phone" role="dialog" aria-label="Phone">
+      <header><b>VPHONE</b><span id="ph-time"></span><span class="sp"></span><span id="ph-pct"></span><button id="ph-close" aria-label="Close phone">&#10005;</button></header>
+      <nav>
+        <button data-tab="contacts" class="on">CONTACTS</button>
+        <button data-tab="texts">TEXTS<span class="badge" id="ph-tbadge"></span></button>
+        <button data-tab="vibez">VIBEZ<span class="badge" id="ph-pbadge"></span></button>
+      </nav>
+      <div class="list" id="ph-list"></div>
+      <div class="callbar" id="ph-callbar" hidden><button id="ph-call">CALL</button></div>
+    </div>
     <input id="kbd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Command">
   </div>
   <div id="bar">
@@ -73,6 +146,7 @@
       <button data-dir="north" aria-label="Go north">&#9650; N</button>
       <button data-dir="south" aria-label="Go south">&#9660; S</button>
       <button data-dir="east" aria-label="Go east">E &#9654;</button>
+      <button id="phonebtn" aria-label="Phone">&#128241;<span class="badge" id="badge"></span></button>
       <button id="sound" aria-label="Toggle music and sound" class="on">&#128266;</button>
       <button id="scenes" aria-label="Toggle cutscenes" class="on">&#127916;</button>
       <button id="kb" aria-label="Toggle keyboard">&#9000;</button>

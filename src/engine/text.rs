@@ -3,7 +3,7 @@
 //! In content strings:
 //! * Lines are joined into paragraphs; a blank line starts a new paragraph.
 //! * A line starting with `@style ` gets that style: @title @lucia @dim
-//!   @good @warn @news @ending.
+//!   @good @warn @news @ending @phone @radio.
 //! * A line starting with an UPPERCASE NAME followed by `:` is dialogue and
 //!   starts its own line (`LUCIA:` is drawn in pink).
 //! * A line starting with two spaces is kept as-is (poems, lists).
@@ -20,6 +20,8 @@ pub enum Style {
     Ending,
     Echo,
     News,
+    Phone,
+    Radio,
 }
 
 #[derive(Clone, Debug)]
@@ -43,6 +45,8 @@ pub fn style_named(name: &str) -> Option<Style> {
         "warn" => Style::Warn,
         "news" => Style::News,
         "ending" => Style::Ending,
+        "phone" => Style::Phone,
+        "radio" => Style::Radio,
         "normal" => Style::Normal,
         _ => return None,
     })

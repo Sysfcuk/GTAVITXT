@@ -21,8 +21,13 @@ Cranes lean over the water like giant metal flamingos. Trucks rumble past. A sig
 exits = { east = "warehouse_9", south = "container_yard" }
 details = { "sign" = "NO ALLIGATOR WRESTLING (AGAIN). The 'AGAIN' has been added at least four times, in four different paints.", "cranes crane" = "One of the cranes is holding a speedboat in the air. Nobody knows why. Nobody asks." }
 
+[[room.notes]]
+when = ["time:night"]
+text = "@dim Night shift at the port. Floodlights, forklifts, and the kind of quiet where you can hear money changing hands."
+
 [[room]]
 id = "warehouse_9"
+indoors = true
 district = "port_gator"
 name = "Warehouse 9"
 short = "Whse 9"
@@ -45,6 +50,10 @@ Shipping containers stacked like giant Lego, in every color rust allows. Numbers
 '''
 exits = { north = "dock_road", south = "harbor" }
 details = { "containers" = "Container 47 is humming. Container 3 is, impossibly, playing reggaeton. Container VI sits apart, like it knows it's special.", "vi six container" = "Container VI. Huge padlock. Stenciled on the door: 'COMING SOON.' Below it, older paint: 'COMING SOON.' Below that: 'COMING SOON.'" }
+
+[[room.notes]]
+when = ["done:container_six"]
+text = "@dim On Container VI's door, next to your cut lock: a fresh scrape of pink paint, like a car came through here fast. Someone else was looking for this container too."
 
 [[room]]
 id = "harbor"

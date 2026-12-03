@@ -14,8 +14,8 @@ pub mod world;
 
 use content::Text;
 use logic::{parse_cond, parse_effect, Cond, Effect};
-use state::{Loc, Mode, State};
-use std::collections::VecDeque;
+use state::{Loc, Mode, Msg, State};
+use std::collections::{BTreeSet, VecDeque};
 pub use text::{Line, Style};
 use world::World;
 
@@ -28,6 +28,67 @@ pub const FX_MOVE: u32 = 2;
 pub const FX_ENDING: u32 = 4;
 pub const FX_LOVE: u32 = 8;
 pub const FX_SHAKE: u32 = 16;
+pub const FX_PHONE: u32 = 32;
+pub const FX_COLLECT: u32 = 64;
+pub const FX_RADIO: u32 = 128;
+
+/// Commands that take no time on the clock.
+const META: &[&str] = &[
+    "look",
+    "l",
+    "examine",
+    "x",
+    "inspect",
+    "read",
+    "check",
+    "i",
+    "inv",
+    "inventory",
+    "items",
+    "pockets",
+    "j",
+    "journal",
+    "jobs",
+    "missions",
+    "mission",
+    "objective",
+    "objectives",
+    "quests",
+    "stats",
+    "status",
+    "score",
+    "me",
+    "where",
+    "map",
+    "districts",
+    "help",
+    "h",
+    "?",
+    "commands",
+    "endings",
+    "save",
+    "phone",
+    "contacts",
+    "texts",
+    "messages",
+    "sms",
+    "feed",
+    "vibez",
+    "social",
+    "completion",
+    "progress",
+    "100",
+    "radio",
+    "tune",
+    "station",
+    "stations",
+    "time",
+    "clock",
+    "collections",
+    "garage",
+    "cars",
+    "tags",
+];
 
 const FILLER: &[&str] = &[
     "the", "a", "an", "to", "at", "with", "my", "some", "on", "of", "for", "her", "his", "this", "that", "please",
@@ -63,9 +124,26 @@ pub struct Engine {
     pub s: State,
     pub out: Vec<Line>,
     pub endings_found: Vec<String>,
+    /// Chance events (street life, police, raids). Off for scripted tests.
+    pub ambient: bool,
     fx: u32,
     cutscenes: VecDeque<String>,
     rng: u64,
+    /// Time passed during this command (enables `tick` triggers).
+    ticked: bool,
+    /// Working out buttons: `chance:` conditions count as true and roll nothing.
+    probing: bool,
+    /// Repeating triggers that already fired during this command.
+    fired_now: BTreeSet<usize>,
+    /// What the radio last played, for the now-playing card.
+    now_playing: String,
+}
+
+/// One line of the completion screen.
+pub struct Progress {
+    pub label: String,
+    pub done: usize,
+    pub total: usize,
 }
 
 pub fn normalize(input: &str) -> Vec<String> {
@@ -117,6 +195,14 @@ impl Engine {
         Engine::with_world(w, seed)
     }
 
+    /// A new game without chance events: the same moves always play out the
+    /// same way (for scripted tests).
+    pub fn quiet(seed: u64) -> Engine {
+        let mut e = Engine::new(seed);
+        e.ambient = false;
+        e
+    }
+
     pub fn with_world(w: World, seed: u64) -> Engine {
         let s = State::new(&w);
         let mut e = Engine {
@@ -124,9 +210,14 @@ impl Engine {
             s,
             out: Vec::new(),
             endings_found: Vec::new(),
+            ambient: true,
             fx: 0,
             cutscenes: VecDeque::new(),
             rng: seed | 1,
+            ticked: false,
+            probing: false,
+            fired_now: BTreeSet::new(),
+            now_playing: String::new(),
         };
         e.new_game();
         e
@@ -135,6 +226,7 @@ impl Engine {
     fn new_game(&mut self) {
         self.s = State::new(&self.w);
         self.cutscenes.clear();
+        self.now_playing.clear();
         let g = self.w.game().clone();
         if !g.intro.is_empty() {
             let t = self.pick(&g.intro);
@@ -168,14 +260,26 @@ impl Engine {
     }
 
     fn interp(&self, src: &str) -> String {
-        text::interpolate(src, |k| match self.w.find("stat", k) {
-            Some(i) => Some(self.s.stats[i].to_string()),
-            None => match k {
+        text::interpolate(src, |k| {
+            if let Some(i) = self.w.find("stat", k) {
+                return Some(self.s.stats[i].to_string());
+            }
+            if let Some(c) = self.w.find("collection", k) {
+                return Some(self.collection_count(c).to_string());
+            }
+            match k {
                 "owned" => Some(self.s.owned.len().to_string()),
                 "crew_size" => Some(self.s.crew.len().to_string()),
                 "rank" => Some(self.rank()),
+                "time" => Some(self.clock()),
+                "completion" => Some(self.completion_pct().to_string()),
+                "objective" => Some(
+                    self.active_objective()
+                        .map(|(_, step)| step)
+                        .unwrap_or_else(|| "Nothing on the list. Go make some trouble.".into()),
+                ),
                 _ => None,
-            },
+            }
         })
     }
 
@@ -208,6 +312,44 @@ impl Engine {
         self.s.mode == Mode::Over
     }
 
+    // ------------------------------------------------------------ the clock
+
+    pub fn has_clock(&self) -> bool {
+        self.w.game().minutes_per_turn > 0
+    }
+
+    pub fn hour(&self) -> i64 {
+        self.s.minutes.rem_euclid(24 * 60) / 60
+    }
+
+    /// "21:40"
+    pub fn clock(&self) -> String {
+        let m = self.s.minutes.rem_euclid(24 * 60);
+        format!("{:02}:{:02}", m / 60, m % 60)
+    }
+
+    pub fn is_night(&self) -> bool {
+        let h = self.hour();
+        !(6..20).contains(&h)
+    }
+
+    /// Move the clock on, running `new_day` effects at each midnight.
+    fn advance_clock(&mut self, mins: i64) {
+        if mins <= 0 || !self.has_clock() {
+            return;
+        }
+        let before = self.s.minutes.div_euclid(24 * 60);
+        // (`ticked` also tells the move it has already taken its time.)
+        self.s.minutes += mins;
+        let after = self.s.minutes.div_euclid(24 * 60);
+        self.ticked = true;
+        for _ in before..after {
+            for e in self.w.game().new_day.clone() {
+                self.apply(&e);
+            }
+        }
+    }
+
     pub fn room_name(&self) -> &str {
         &self.w.rooms[self.s.room].name
     }
@@ -223,10 +365,14 @@ impl Engine {
         if let Some(m) = name.strip_prefix("mission:") {
             return self.w.find("mission", m).map(|i| self.s.missions[i] as i64).unwrap_or(0);
         }
+        if let Some(c) = self.w.find("collection", name) {
+            return self.collection_count(c) as i64;
+        }
         match name {
             "owned" => self.s.owned.len() as i64,
             "crew_size" => self.s.crew.len() as i64,
             "turns" => self.s.turns,
+            "hour" => self.hour(),
             _ => 0,
         }
     }
@@ -241,7 +387,7 @@ impl Engine {
     pub fn check(&mut self, src: &str) -> bool {
         let Ok(c) = parse_cond(src) else { return false };
         match c {
-            Cond::Chance(p) => (self.rand(100) as u32) < p,
+            Cond::Chance(p) => self.probing || (self.rand(100) as u32) < p,
             Cond::Compare { name, cmp, value } => cmp.test(self.number(&name), value),
             Cond::Is { kind, arg, negate } => {
                 let here = &self.w.rooms[self.s.room];
@@ -262,6 +408,18 @@ impl Engine {
                         p >= 1 && p <= n
                     }
                     "started" => self.mission_state(&arg).0 > 0,
+                    "found" => self.w.find("secret", &arg).is_some_and(|i| self.s.found.contains(&i)),
+                    "time" => {
+                        let h = self.hour();
+                        match arg.as_str() {
+                            "night" => self.is_night(),
+                            "day" => !self.is_night(),
+                            "morning" => (6..12).contains(&h),
+                            "afternoon" => (12..17).contains(&h),
+                            "evening" => (17..20).contains(&h),
+                            _ => false,
+                        }
+                    }
                     _ => false,
                 };
                 v != negate
@@ -277,6 +435,9 @@ impl Engine {
         let moves = self.w.npcs[n].moves.clone();
         for p in &moves {
             if self.check_all(&p.when) {
+                if p.room == "here" {
+                    return Some(self.s.room);
+                }
                 return self.w.find("room", &p.room);
             }
         }
@@ -297,10 +458,14 @@ impl Engine {
     }
 
     fn action_here(&self, a: usize) -> bool {
-        let act = &self.w.actions[a];
+        self.at_here(&self.w.actions[a].at)
+    }
+
+    /// Does an `at` list (rooms, `district:x`, empty = anywhere) include here?
+    fn at_here(&self, at: &[String]) -> bool {
         let room = &self.w.rooms[self.s.room];
-        act.at.is_empty()
-            || act.at.iter().any(|at| {
+        at.is_empty()
+            || at.iter().any(|at| {
                 at.is_empty() || *at == room.id || at.strip_prefix("district:").is_some_and(|d| d == room.district)
             })
     }
@@ -330,6 +495,8 @@ impl Engine {
         }
         self.line(format!("> {raw}"), Style::Echo);
         let words = normalize(raw);
+        self.ticked = false;
+        self.fired_now.clear();
         if words.is_empty() {
             self.unknown();
         } else {
@@ -339,6 +506,14 @@ impl Engine {
                 Mode::Playing => {
                     self.s.turns += 1;
                     self.play(&words);
+                    if !META.contains(&words[0].as_str()) && self.s.mode == Mode::Playing {
+                        // A move takes a few minutes (unless it already jumped the clock, like sleep).
+                        let m = if self.ticked { 0 } else { self.w.game().minutes_per_turn };
+                        self.advance_clock(m);
+                        if self.ticked {
+                            self.roll_events("tick");
+                        }
+                    }
                 }
             }
             self.run_triggers();
@@ -359,7 +534,7 @@ impl Engine {
                 return self.go(d);
             }
         }
-        if self.try_actions(words) {
+        if self.try_encounter(words) || self.try_actions(words) {
             return;
         }
         let rest: Vec<String> = words[1..].to_vec();
@@ -371,7 +546,30 @@ impl Engine {
                     self.examine(&rest)
                 }
             }
-            "examine" | "x" | "inspect" | "read" | "check" | "search" => self.examine(&rest),
+            "examine" | "x" | "inspect" | "read" | "check" => self.examine(&rest),
+            "search" | "explore" | "hunt" | "snoop" => self.search(&rest),
+            "radio" | "tune" | "station" | "stations" => self.radio(&rest),
+            "change" | "switch" | "next" if rest.iter().any(|w| w == "station" || w == "radio") => {
+                self.radio(&["next".to_string()])
+            }
+            "phone" | "contacts" | "cell" if rest.is_empty() => self.phone_list(),
+            "texts" | "messages" | "sms" | "inbox" => self.show_msgs('T'),
+            "feed" | "vibez" | "social" | "posts" => self.show_msgs('P'),
+            "call" | "ring" | "phone" | "dial" => self.call(&rest),
+            "completion" | "progress" | "100" | "collections" | "garage" | "cars" | "tags" => self.show_completion(),
+            "time" | "clock" => {
+                let msg = if self.has_clock() {
+                    format!(
+                        "It's {}, day {}. {}",
+                        self.clock(),
+                        self.stat("day"),
+                        if self.is_night() { "Night in Vice City." } else { "Broad daylight." }
+                    )
+                } else {
+                    "Time is a flat circle.".to_string()
+                };
+                self.line(msg, Style::Dim)
+            }
             "go" | "walk" | "run" | "head" | "move" => self.go_words(&rest),
             "drive" | "travel" | "taxi" | "ride" | "cruise" => self.drive(&rest),
             "take" | "get" | "grab" | "pick" | "steal" | "collect" => self.take(&rest),
@@ -483,11 +681,8 @@ impl Engine {
         }
         // "go to pawn shop": find an adjacent room whose name matches.
         let here = self.s.room;
-        let exits: Vec<(String, usize)> = self.w.rooms[here]
-            .exits
-            .iter()
-            .map(|(d, e)| (d.clone(), self.w.room(e.to())))
-            .collect();
+        let exits: Vec<(String, usize)> =
+            self.w.rooms[here].exits.iter().map(|(d, e)| (d.clone(), self.w.room(e.to()))).collect();
         for (d, r) in exits {
             let name = normalize(&format!("{} {}", self.w.rooms[r].name, self.w.rooms[r].short));
             if rest.iter().all(|w| name.contains(w)) {
@@ -524,6 +719,29 @@ impl Engine {
     }
 
     fn enter(&mut self, room: usize) {
+        self.enter_room(room, true);
+    }
+
+    /// Walk (or drive, or get dragged) into a room. `events`: chance events
+    /// may happen on arrival.
+    fn enter_room(&mut self, room: usize, events: bool) {
+        if let Some((e, r)) = self.s.encounter {
+            if r != room {
+                self.s.encounter = None;
+                let ev = self.w.events[e].clone();
+                if !ev.ignore.is_empty() {
+                    let t = self.pick(&ev.ignore);
+                    self.print(&t, Style::Dim);
+                }
+                for x in &ev.ignore_effects {
+                    self.apply(x);
+                }
+                if self.s.mode != Mode::Playing {
+                    return;
+                }
+            }
+        }
+        self.s.in_car = false;
         self.s.room = room;
         self.fx |= FX_MOVE;
         let r = self.w.rooms[room].clone();
@@ -531,7 +749,8 @@ impl Engine {
         self.s.visited[room] = true;
         if first {
             if !r.card.is_empty() {
-                let d = self.w.find("district", &r.district).map(|d| self.w.districts[d].name.clone()).unwrap_or_default();
+                let d =
+                    self.w.find("district", &r.district).map(|d| self.w.districts[d].name.clone()).unwrap_or_default();
                 self.cutscenes.push_back(format!("location|{}|{}|{}", r.name, r.card, d));
             }
             for e in &r.first_enter {
@@ -542,15 +761,33 @@ impl Engine {
         for e in &r.on_enter {
             self.apply(e);
         }
+        if events {
+            self.roll_events("enter");
+        }
     }
 
     pub fn look(&mut self) {
         let r = self.w.rooms[self.s.room].clone();
-        let district = self.w.find("district", &r.district).map(|d| self.w.districts[d].name.clone()).unwrap_or_default();
+        let district =
+            self.w.find("district", &r.district).map(|d| self.w.districts[d].name.clone()).unwrap_or_default();
         self.line(format!("== {} ==", r.name), Style::Title);
-        self.line(district, Style::Dim);
+        if self.has_clock() {
+            let tod = if self.is_night() { "night" } else { "day" };
+            self.line(format!("{district}  |  {} ({tod} {})", self.clock(), self.stat("day")), Style::Dim);
+        } else {
+            self.line(district, Style::Dim);
+        }
         let d = self.pick(&r.desc);
         self.print(&d, Style::Normal);
+        for n in &r.notes {
+            if self.check_all(&n.when) {
+                let t = self.pick(&n.text);
+                self.print(&t, Style::Normal);
+                for e in &n.effects {
+                    self.apply(e);
+                }
+            }
+        }
         for n in self.npcs_here() {
             let npc = &self.w.npcs[n];
             let t = if npc.here.is_empty() { format!("{} is here.", npc.name) } else { npc.here.clone() };
@@ -629,13 +866,125 @@ impl Engine {
             return;
         }
         let msg = self.pick(&Text::Many(vec![
-            format!("You crank the radio and cruise to {}.", d.name),
+            format!("You cruise to {}.", d.name),
             format!("Neon smears across the windshield as you drive to {}.", d.name),
             format!("You drive to {}, doing exactly the speed limit, like a professional.", d.name),
         ]));
         self.line(msg, Style::Dim);
+        if let Some(st) = self.s.station {
+            let station = self.w.stations[st].clone();
+            self.radio_segment(st);
+            self.cutscenes.push_back(format!("drive|{}|{}|{}", d.name, station.name, self.now_playing));
+            self.fx |= FX_RADIO;
+        }
+        let mins = self.w.game().drive_minutes;
+        self.advance_clock(mins);
         let hub = self.w.room(&d.hub);
         self.enter(hub);
+        if self.w.rooms[self.s.room].id == d.hub {
+            self.s.in_car = true;
+        }
+    }
+
+    // ------------------------------------------------------------ radio
+
+    /// Whether you can reach the car radio: you have a car and it's parked here.
+    fn at_car(&mut self) -> bool {
+        let travel = self.w.game().travel_when.clone();
+        self.is_hub(self.s.room) && self.check_all(&travel)
+    }
+
+    fn radio(&mut self, rest: &[String]) {
+        if self.w.stations.is_empty() {
+            return self.line("No radio. Just the sound of your own thoughts.", Style::Dim);
+        }
+        let names: Vec<String> = self.w.stations.iter().map(|s| s.name.clone()).collect();
+        if rest.first().is_some_and(|w| w == "stations" || w == "list") || rest.is_empty() && !self.at_car() {
+            self.line(format!("Stations: {}", names.join(", ")), Style::Radio);
+            if !self.at_car() {
+                self.line(
+                    "The radio's in your car. Get in it on a district's main street (or just DRIVE).",
+                    Style::Dim,
+                );
+            }
+            return;
+        }
+        if !self.at_car() {
+            return self.line("The radio's in your car. Your car's on the main street.", Style::Dim);
+        }
+        self.s.in_car = true;
+        let n = self.w.stations.len();
+        if rest.iter().any(|w| w == "off" || w == "silence" || w == "quiet") {
+            self.s.station = None;
+            self.now_playing.clear();
+            self.fx |= FX_RADIO;
+            return self.line(
+                "You switch the radio off. Just the engine ticking and your heart doing something weird.",
+                Style::Dim,
+            );
+        }
+        let named = (0..n).find(|&i| {
+            let st = &self.w.stations[i];
+            let mut ws = normalize(&st.name);
+            ws.extend(st.words.iter().cloned());
+            ws.push(st.id.clone());
+            rest.iter().any(|w| ws.contains(w))
+        });
+        let next = rest.iter().any(|w| ["next", "change", "switch", "tune", "on", "station"].contains(&w.as_str()));
+        let st = match (named, self.s.station) {
+            (Some(i), _) => i,
+            (None, Some(i)) if next || !rest.is_empty() => (i + 1) % n,
+            (None, Some(i)) => i,
+            (None, None) => 0,
+        };
+        self.s.station = Some(st);
+        self.fx |= FX_RADIO;
+        self.radio_segment(st);
+    }
+
+    /// One radio segment: a reactive line if one is due, else chatter, an ad or a song.
+    fn radio_segment(&mut self, st: usize) {
+        let station = self.w.stations[st].clone();
+        let tag = if station.tag.is_empty() { String::new() } else { format!("  |  {}", station.tag) };
+        self.line(format!("[RADIO] {}{tag}", station.name), Style::Radio);
+        // Something happened that the station has a line about?
+        for (i, l) in station.lines.iter().enumerate() {
+            if l.when.is_empty() || self.s.heard.contains(&(st, i)) {
+                continue;
+            }
+            if self.check_all(&l.when) {
+                self.s.heard.insert((st, i));
+                let t = self.pick(&l.text);
+                self.print(&t, Style::Radio);
+                for e in &l.effects {
+                    self.apply(e);
+                }
+                self.now_playing = station.host.clone();
+                return;
+            }
+        }
+        let ads: Vec<usize> = if station.ads {
+            (0..self.w.ads.len()).filter(|&a| self.check_all(&self.w.ads[a].when.clone())).collect()
+        } else {
+            Vec::new()
+        };
+        let chatter: Vec<usize> = (0..station.lines.len()).filter(|&i| station.lines[i].when.is_empty()).collect();
+        let roll = self.rand(100);
+        if roll < 30 && !ads.is_empty() {
+            let a = ads[self.rand(ads.len())];
+            let t = self.pick(&self.w.ads[a].text.clone());
+            self.print(&t, Style::Radio);
+            self.now_playing = "Commercial break".into();
+        } else if (roll < 65 || station.songs.is_empty()) && !chatter.is_empty() {
+            let i = chatter[self.rand(chatter.len())];
+            let t = self.pick(&station.lines[i].text);
+            self.print(&t, Style::Radio);
+            self.now_playing = station.host.clone();
+        } else if !station.songs.is_empty() {
+            let song = station.songs[self.rand(station.songs.len())].clone();
+            self.line(format!("Now playing: {song}"), Style::Radio);
+            self.now_playing = song;
+        }
     }
 
     fn where_am_i(&mut self) {
@@ -649,6 +998,385 @@ impl Engine {
             names.push(if open { dd.name } else { format!("{} (locked)", dd.name) });
         }
         self.line(format!("Districts: {}", names.join(", ")), Style::Dim);
+    }
+
+    // ------------------------------------------------------------ street life
+
+    /// Maybe set off a chance event: on arriving somewhere ("enter") or as
+    /// time passes ("tick"). At most one every `event_gap` moves.
+    fn roll_events(&mut self, on: &str) {
+        if !self.ambient || self.s.mode != Mode::Playing || self.s.encounter.is_some() || self.s.turns == 0 {
+            return;
+        }
+        if self.s.turns - self.s.last_event < self.w.game().event_gap {
+            return;
+        }
+        let mut cands: Vec<usize> = Vec::new();
+        for e in 0..self.w.events.len() {
+            let ev = &self.w.events[e];
+            if ev.on != on || (ev.once && self.s.events_seen.contains(&e)) || !self.at_here(&ev.at.clone()) {
+                continue;
+            }
+            let room = &self.w.rooms[self.s.room];
+            if on == "enter" && room.indoors && !ev.at.contains(&room.id) {
+                continue;
+            }
+            let when = ev.when.clone();
+            if self.check_all(&when) {
+                cands.push(e);
+            }
+        }
+        // Shuffle, then each gets its own roll; the first lucky one happens.
+        for i in (1..cands.len()).rev() {
+            let j = self.rand(i + 1);
+            cands.swap(i, j);
+        }
+        for e in cands {
+            if (self.rand(100) as u32) < self.w.events[e].chance {
+                return self.fire_event(e);
+            }
+        }
+    }
+
+    pub fn fire_event(&mut self, e: usize) {
+        let ev = self.w.events[e].clone();
+        self.s.last_event = self.s.turns;
+        self.s.events_seen.insert(e);
+        self.blank();
+        if !ev.text.is_empty() {
+            let t = self.pick(&ev.text);
+            self.print(&t, Style::Normal);
+        }
+        for x in &ev.effects {
+            self.apply(x);
+        }
+        if !ev.options.is_empty() && self.s.mode == Mode::Playing {
+            self.s.encounter = Some((e, self.s.room));
+            let labels: Vec<String> =
+                self.encounter_options().iter().map(|&i| ev.options[i].label.to_uppercase()).collect();
+            if !labels.is_empty() {
+                self.line(format!("({} -- or just walk away.)", labels.join(" / ")), Style::Dim);
+            }
+        }
+    }
+
+    fn encounter_options(&mut self) -> Vec<usize> {
+        let Some((e, r)) = self.s.encounter else {
+            return Vec::new();
+        };
+        if r != self.s.room {
+            return Vec::new();
+        }
+        let opts = self.w.events[e].options.clone();
+        (0..opts.len()).filter(|&i| self.check_all(&opts[i].when)).collect()
+    }
+
+    fn try_encounter(&mut self, words: &[String]) -> bool {
+        let Some((e, _)) = self.s.encounter else {
+            return false;
+        };
+        let pick = self.encounter_options().into_iter().find(|&i| {
+            let o = &self.w.events[e].options[i];
+            normalize(&o.label) == words
+                || o.verbs.iter().any(|v| {
+                    let p = normalize(v);
+                    !p.is_empty() && matches_phrase(words, &p)
+                })
+        });
+        let Some(i) = pick else { return false };
+        let o = self.w.events[e].options[i].clone();
+        self.s.encounter = None;
+        if !o.text.is_empty() {
+            let t = self.pick(&o.text);
+            self.print(&t, Style::Normal);
+        }
+        for x in &o.effects {
+            self.apply(x);
+        }
+        true
+    }
+
+    // ------------------------------------------------------------ phone
+
+    /// A text or post lands on your phone (and in the story log).
+    fn message(&mut self, kind: char, from: &str, body: &str) {
+        let body = self.interp(body).replace(['\t', '\n'], " ");
+        let shown = match kind {
+            'T' => {
+                let name = self.w.find("contact", from).map(|c| self.w.contacts[c].name.clone()).unwrap_or(from.into());
+                format!("[TEXT] {}: {}", name.to_uppercase(), body)
+            }
+            _ => format!("[VIBEZ] {from}: {body}"),
+        };
+        self.line(shown, Style::Phone);
+        self.s.phone.push(Msg { kind, from: from.into(), body, unread: true });
+        self.fx |= FX_PHONE;
+    }
+
+    /// Contacts in your phone: anyone who has texted you, plus those whose
+    /// `when` holds (a contact without `when` appears only once they text).
+    pub fn contacts(&mut self) -> Vec<usize> {
+        (0..self.w.contacts.len())
+            .filter(|&c| {
+                let id = self.w.contacts[c].id.clone();
+                let when = self.w.contacts[c].when.clone();
+                self.s.phone.iter().any(|m| m.kind == 'T' && m.from == id) || !when.is_empty() && self.check_all(&when)
+            })
+            .collect()
+    }
+
+    pub fn unread(&self) -> usize {
+        self.s.phone.iter().filter(|m| m.unread).count()
+    }
+
+    pub fn mark_read(&mut self) {
+        for m in &mut self.s.phone {
+            m.unread = false;
+        }
+    }
+
+    /// The phone's contents for the UI: contacts, texts and posts.
+    pub fn phone_data(&mut self) -> String {
+        let mut s = String::new();
+        for c in self.contacts() {
+            let ct = &self.w.contacts[c];
+            s += &format!("C\t{}\t{}\n", ct.name, ct.words.first().cloned().unwrap_or_default());
+        }
+        for m in &self.s.phone {
+            let from = match m.kind {
+                'T' => {
+                    self.w.find("contact", &m.from).map(|c| self.w.contacts[c].name.clone()).unwrap_or(m.from.clone())
+                }
+                _ => m.from.clone(),
+            };
+            s += &format!("{}\t{}\t{}\t{}\n", m.kind, from, m.unread as u8, m.body);
+        }
+        s
+    }
+
+    fn phone_list(&mut self) {
+        let cs = self.contacts();
+        self.line("PHONE", Style::Title);
+        if cs.is_empty() {
+            self.line("No contacts yet. You are, technically, a nobody.", Style::Dim);
+        } else {
+            let names: Vec<String> = cs.iter().map(|&c| self.w.contacts[c].name.clone()).collect();
+            self.line(format!("Contacts: {}", names.join(", ")), Style::Phone);
+        }
+        let texts = self.s.phone.iter().filter(|m| m.kind == 'T' && m.unread).count();
+        let posts = self.s.phone.iter().filter(|m| m.kind == 'P' && m.unread).count();
+        self.line(format!("Unread: {texts} texts, {posts} posts on Vibez."), Style::Phone);
+        self.line("CALL someone, read TEXTS, or scroll the FEED.", Style::Dim);
+    }
+
+    fn show_msgs(&mut self, kind: char) {
+        let title = if kind == 'T' { "TEXTS" } else { "VIBEZ: what Vice City is posting" };
+        self.line(title, Style::Title);
+        let msgs: Vec<Msg> = self.s.phone.iter().filter(|m| m.kind == kind).cloned().collect();
+        if msgs.is_empty() {
+            self.line(
+                if kind == 'T' {
+                    "No texts. Not even from your mom."
+                } else {
+                    "Your feed is empty. Go do something worth posting about."
+                },
+                Style::Dim,
+            );
+        }
+        for m in msgs.iter().rev().take(8).rev() {
+            let from = match kind {
+                'T' => {
+                    self.w.find("contact", &m.from).map(|c| self.w.contacts[c].name.clone()).unwrap_or(m.from.clone())
+                }
+                _ => m.from.clone(),
+            };
+            let new = if m.unread { " (new)" } else { "" };
+            self.line(format!("{from}{new}: {}", m.body), if m.unread { Style::Phone } else { Style::Normal });
+        }
+        for m in &mut self.s.phone {
+            if m.kind == kind {
+                m.unread = false;
+            }
+        }
+    }
+
+    fn call(&mut self, rest: &[String]) {
+        let cs = self.contacts();
+        let target = cs.iter().copied().find(|&c| rest.iter().any(|w| self.w.contacts[c].words.contains(w)));
+        let Some(c) = target else {
+            if rest.is_empty() {
+                return self.phone_list();
+            }
+            return self.line("Nobody by that name in your phone. (PHONE lists your contacts.)", Style::Dim);
+        };
+        let ct = self.w.contacts[c].clone();
+        self.line(format!("You call {}...", ct.name), Style::Phone);
+        for (i, t) in ct.calls.iter().enumerate() {
+            if t.once && self.s.used_calls.contains(&(c, i)) {
+                continue;
+            }
+            if self.check_all(&t.when) {
+                if t.once {
+                    self.s.used_calls.insert((c, i));
+                }
+                let s = self.pick(&t.text);
+                self.print(&s, Style::Normal);
+                for e in &t.effects {
+                    self.apply(e);
+                }
+                return;
+            }
+        }
+        let vm =
+            if ct.voicemail.is_empty() { format!("{} doesn't pick up.", ct.name) } else { self.pick(&ct.voicemail) };
+        self.print(&vm, Style::Dim);
+    }
+
+    // ------------------------------------------------------------ collections
+
+    fn collection_count(&self, c: usize) -> usize {
+        let id = &self.w.collections[c].id;
+        self.s.found.iter().filter(|&&i| &self.w.secrets[i].collection == id).count()
+    }
+
+    fn collection_size(&self, c: usize) -> usize {
+        let id = &self.w.collections[c].id;
+        self.w.secrets.iter().filter(|s| &s.collection == id).count()
+    }
+
+    fn search(&mut self, rest: &[String]) {
+        let here = self.w.rooms[self.s.room].id.clone();
+        let hidden: Vec<usize> = (0..self.w.secrets.len())
+            .filter(|&i| self.w.secrets[i].room == here && !self.s.found.contains(&i))
+            .collect();
+        for i in hidden {
+            let when = self.w.secrets[i].when.clone();
+            if self.check_all(&when) {
+                return self.find_secret(i);
+            }
+        }
+        if !rest.is_empty() {
+            return self.examine(rest);
+        }
+        let msg = self.pick(&Text::Many(vec![
+            "You search every corner. Gum, a receipt, a lizard. Nothing worth anything.".into(),
+            "You poke around. A guy asks if you lost something. Only your dignity, sir.".into(),
+            "Nothing hidden here. Or nothing hidden right now.".into(),
+        ]));
+        self.line(msg, Style::Dim);
+    }
+
+    fn find_secret(&mut self, i: usize) {
+        if !self.s.found.insert(i) {
+            return;
+        }
+        let sc = self.w.secrets[i].clone();
+        let Some(c) = self.w.find("collection", &sc.collection) else {
+            return;
+        };
+        let col = self.w.collections[c].clone();
+        if !sc.text.is_empty() {
+            self.print(&sc.text, Style::Normal);
+        }
+        let (n, total) = (self.collection_count(c), self.collection_size(c));
+        self.line(format!("FOUND: {} ({}/{} {})", sc.name, n, total, col.name), Style::Good);
+        self.fx |= FX_COLLECT;
+        for e in &sc.effects {
+            self.apply(e);
+        }
+        if n == total && self.s.collected.insert(c) {
+            self.blank();
+            self.line(format!("COLLECTION COMPLETE: {}", col.name.to_uppercase()), Style::Good);
+            if !col.reward.is_empty() {
+                self.print(&col.reward, Style::Good);
+            }
+            self.cutscenes.push_back(format!("collect|{}|{}", col.name, col.reward));
+            for e in &col.on_complete {
+                self.apply(e);
+            }
+        }
+    }
+
+    /// Everything there is to do, and how much of it you've done.
+    pub fn progress(&self) -> Vec<Progress> {
+        let mut v = Vec::new();
+        let finished = |i: usize| self.s.missions[i] as usize > self.w.missions[i].steps.len();
+        let count = |side: bool| {
+            // A mission with `alternative_to` is another way to do that one: they count once.
+            let ms: Vec<usize> = (0..self.w.missions.len())
+                .filter(|&i| {
+                    let m = &self.w.missions[i];
+                    !m.repeatable && m.alternative_to.is_empty() && (m.act == 0) == side
+                })
+                .collect();
+            let done = ms
+                .iter()
+                .filter(|&&i| {
+                    finished(i)
+                        || (0..self.w.missions.len())
+                            .any(|j| self.w.missions[j].alternative_to == self.w.missions[i].id && finished(j))
+                })
+                .count();
+            (done, ms.len())
+        };
+        let (d, t) = count(false);
+        v.push(Progress { label: "Story jobs".into(), done: d, total: t });
+        let (d, t) = count(true);
+        if t > 0 {
+            v.push(Progress { label: "Side stories".into(), done: d, total: t });
+        }
+        for c in 0..self.w.collections.len() {
+            v.push(Progress {
+                label: self.w.collections[c].name.clone(),
+                done: self.collection_count(c),
+                total: self.collection_size(c),
+            });
+        }
+        if !self.w.businesses.is_empty() {
+            v.push(Progress { label: "Businesses".into(), done: self.s.owned.len(), total: self.w.businesses.len() });
+        }
+        if !self.w.crew.is_empty() {
+            v.push(Progress { label: "Crew".into(), done: self.s.crew.len(), total: self.w.crew.len() });
+        }
+        v.push(Progress {
+            label: "Places explored".into(),
+            done: self.s.visited.iter().filter(|&&x| x).count(),
+            total: self.w.rooms.len(),
+        });
+        v
+    }
+
+    /// 0-100: the average of every category in `progress()`.
+    pub fn completion_pct(&self) -> u32 {
+        let p = self.progress();
+        let sum: f64 = p.iter().map(|x| x.done as f64 / x.total.max(1) as f64).sum();
+        (sum / p.len().max(1) as f64 * 100.0).floor() as u32
+    }
+
+    fn show_completion(&mut self) {
+        self.line(format!("COMPLETION: {}%", self.completion_pct()), Style::Title);
+        for p in self.progress() {
+            let filled = (p.done * 10).checked_div(p.total).unwrap_or(0);
+            let bar = format!("{}{}", "#".repeat(filled), ".".repeat(10 - filled));
+            let style = if p.done == p.total { Style::Good } else { Style::Normal };
+            self.line(format!("  {bar}  {}/{}  {}", p.done, p.total, p.label), style);
+        }
+        for c in 0..self.w.collections.len() {
+            let col = self.w.collections[c].clone();
+            let found: Vec<String> = (0..self.w.secrets.len())
+                .filter(|&i| self.w.secrets[i].collection == col.id && self.s.found.contains(&i))
+                .map(|i| self.w.secrets[i].name.clone())
+                .collect();
+            if !found.is_empty() && found.len() <= 8 {
+                self.line(format!("{}: {}", col.name, found.join(", ")), Style::Dim);
+            } else if !col.hint.is_empty() && self.collection_count(c) < self.collection_size(c) {
+                self.print(&format!("@dim {}", col.hint), Style::Dim);
+            }
+        }
+        self.line(
+            format!("Endings found (across games): {}/{}", self.endings_found.len(), self.w.endings.len()),
+            Style::Dim,
+        );
     }
 
     // ------------------------------------------------------------ things
@@ -803,7 +1531,13 @@ impl Engine {
             if p >= 1 && p <= m.steps.len() {
                 any = true;
                 let (title, step, act) = (m.title.clone(), m.steps[p - 1].clone(), m.act);
-                let tag = if act == 0 { "Side story".to_string() } else { format!("Act {act}") };
+                let tag = if m.repeatable {
+                    "Urgent".to_string()
+                } else if act == 0 {
+                    "Side story".to_string()
+                } else {
+                    format!("Act {act}")
+                };
                 self.line(format!("> {} ({})", title, tag), Style::Lucia);
                 self.line(format!("  {step}"), Style::Normal);
             }
@@ -811,10 +1545,9 @@ impl Engine {
         if !any {
             self.line("No active jobs. Talk to people. Somebody always needs something done.", Style::Dim);
         }
-        let done = (0..self.w.missions.len())
-            .filter(|&i| self.s.missions[i] as usize > self.w.missions[i].steps.len())
-            .count();
-        self.line(format!("Jobs done: {}/{}", done, self.w.missions.len()), Style::Dim);
+        let p = self.progress();
+        let (done, total) = p.iter().take(2).fold((0, 0), |(d, t), x| (d + x.done, t + x.total));
+        self.line(format!("Jobs done: {}/{}   Completion: {}%", done, total, self.completion_pct()), Style::Dim);
     }
 
     fn stats(&mut self) {
@@ -826,7 +1559,9 @@ impl Engine {
             let v = self.s.stats[i];
             let s = match st.hud.as_str() {
                 "money" => format!("{}: ${}", st.label, v),
-                "stars" => format!("{}: {}{}", st.label, "*".repeat(v as usize), "-".repeat((st.max - v).max(0) as usize)),
+                "stars" => {
+                    format!("{}: {}{}", st.label, "*".repeat(v as usize), "-".repeat((st.max - v).max(0) as usize))
+                }
                 "bar" => format!("{}: {}%", st.label, v),
                 _ => format!("{}: {}", st.label, v),
             };
@@ -836,10 +1571,22 @@ impl Engine {
         if !rank.is_empty() {
             self.line(format!("Rank: {rank}"), Style::Lucia);
         }
-        let crew: Vec<String> = self.s.crew.iter().map(|&c| format!("{} ({})", self.w.crew[c].name, self.w.crew[c].role)).collect();
-        self.line(format!("Crew: {}", if crew.is_empty() { "just you".into() } else { crew.join(", ") }), Style::Normal);
-        let biz: Vec<String> = self.s.owned.iter().map(|&b| format!("{} (+${}/day)", self.w.businesses[b].name, self.w.businesses[b].income)).collect();
-        self.line(format!("Empire: {}", if biz.is_empty() { "nothing yet".into() } else { biz.join(", ") }), Style::Normal);
+        let crew: Vec<String> =
+            self.s.crew.iter().map(|&c| format!("{} ({})", self.w.crew[c].name, self.w.crew[c].role)).collect();
+        self.line(
+            format!("Crew: {}", if crew.is_empty() { "just you".into() } else { crew.join(", ") }),
+            Style::Normal,
+        );
+        let biz: Vec<String> = self
+            .s
+            .owned
+            .iter()
+            .map(|&b| format!("{} (+${}/day)", self.w.businesses[b].name, self.w.businesses[b].income))
+            .collect();
+        self.line(
+            format!("Empire: {}", if biz.is_empty() { "nothing yet".into() } else { biz.join(", ") }),
+            Style::Normal,
+        );
         self.line(format!("Endings found: {}/{}", self.endings_found.len(), self.w.endings.len()), Style::Dim);
     }
 
@@ -916,12 +1663,15 @@ impl Engine {
     }
 
     fn change_stat(&mut self, name: &str, op: char, value: i64) {
-        let Some(i) = self.w.find("stat", name) else { return };
+        let Some(i) = self.w.find("stat", name) else {
+            return;
+        };
         let st = self.w.stats[i].clone();
         let before = self.s.stats[i];
         let after = match op {
             '+' => before + value,
             '-' => before - value,
+            '*' => before * value / 100,
             _ => value,
         }
         .clamp(st.min, st.max);
@@ -977,7 +1727,7 @@ impl Engine {
             "goto" => {
                 if let Some(r) = self.w.find("room", arg) {
                     self.blank();
-                    self.enter(r);
+                    self.enter_room(r, false);
                 }
             }
             "start" => {
@@ -1069,6 +1819,45 @@ impl Engine {
                     self.ending(e);
                 }
             }
+            "clock" => {
+                let h: i64 = arg.parse().unwrap_or(0);
+                let now = self.s.minutes;
+                let day = now.div_euclid(24 * 60) * 24 * 60;
+                let mut t = day + h * 60;
+                if t <= now {
+                    t += 24 * 60;
+                }
+                self.advance_clock(t - now);
+                // Hours pass: whatever was happening in the street is over.
+                self.s.encounter = None;
+            }
+            "text" => {
+                if let Some((c, body)) = arg.split_once('|') {
+                    self.message('T', c, body);
+                }
+            }
+            "post" => {
+                if let Some((who, body)) = arg.split_once('|') {
+                    self.message('P', who, body);
+                }
+            }
+            "find" => {
+                if let Some(i) = self.w.find("secret", arg) {
+                    self.find_secret(i);
+                }
+            }
+            "disown" => {
+                if let Some(b) = self.w.find("business", arg) {
+                    if self.s.owned.remove(&b) {
+                        let name = self.w.businesses[b].name.clone();
+                        self.line(format!("EMPIRE: You lost {name}."), Style::Warn);
+                    }
+                }
+            }
+            "radio" => {
+                self.s.station = self.w.find("station", arg);
+                self.fx |= FX_RADIO;
+            }
             "fx" => {
                 self.fx |= match arg {
                     "flash" => FX_GAIN,
@@ -1083,7 +1872,13 @@ impl Engine {
     fn announce_mission(&mut self, m: usize) {
         let mi = self.w.missions[m].clone();
         self.blank();
-        let kind = if mi.act == 0 { "SIDE STORY" } else { "NEW JOB" };
+        let kind = if mi.repeatable {
+            "URGENT"
+        } else if mi.act == 0 {
+            "SIDE STORY"
+        } else {
+            "NEW JOB"
+        };
         self.line(format!("{kind}: {}", mi.title.to_uppercase()), Style::Title);
         self.print(&mi.summary, Style::Normal);
         self.line(format!("Objective: {}", mi.steps[0]), Style::Lucia);
@@ -1092,12 +1887,23 @@ impl Engine {
     fn complete_mission(&mut self, m: usize) {
         let mi = self.w.missions[m].clone();
         self.blank();
-        let kind = if mi.act == 0 { "STORY'S END" } else { "JOB DONE" };
+        let kind = if mi.repeatable {
+            "HANDLED"
+        } else if mi.act == 0 {
+            "STORY'S END"
+        } else {
+            "JOB DONE"
+        };
         self.line(format!("{kind}: {}", mi.title.to_uppercase()), Style::Good);
         if !mi.reward.is_empty() {
             self.print(&mi.reward, Style::Good);
         }
-        self.cutscenes.push_back(format!("mission|{}|{}", mi.title, mi.reward));
+        if !mi.repeatable {
+            self.cutscenes.push_back(format!("mission|{}|{}", mi.title, mi.reward));
+        } else {
+            // Errands can happen again.
+            self.s.missions[m] = 0;
+        }
         for e in &mi.on_complete {
             self.apply(e);
         }
@@ -1106,6 +1912,14 @@ impl Engine {
     fn ending(&mut self, e: usize) {
         let en = self.w.endings[e].clone();
         self.s.mode = Mode::Over;
+        // Reaching an ending finishes whatever story job you were on.
+        for m in 0..self.w.missions.len() {
+            let n = self.w.missions[m].steps.len() as u32;
+            let p = self.s.missions[m];
+            if p >= 1 && p <= n && self.w.missions[m].act > 0 && !self.w.missions[m].repeatable {
+                self.s.missions[m] = n + 1;
+            }
+        }
         self.fx |= FX_ENDING;
         let new = !self.endings_found.contains(&en.id);
         if new {
@@ -1122,10 +1936,8 @@ impl Engine {
         self.line(en.verdict.clone(), Style::Dim);
         self.line("**********************************", Style::Ending);
         let rank = self.rank();
-        self.line(
-            format!("Rank: {}   Cash: ${}   Days: {}", rank, self.stat("cash"), self.stat("day")),
-            Style::Normal,
-        );
+        self.line(format!("Rank: {}   Cash: ${}   Days: {}", rank, self.stat("cash"), self.stat("day")), Style::Normal);
+        self.line(format!("Completion: {}%", self.completion_pct()), Style::Normal);
         self.line(
             format!(
                 "Endings found: {}/{}{}",
@@ -1147,7 +1959,10 @@ impl Engine {
             let mut fired = false;
             for t in 0..self.w.triggers.len() {
                 let tr = &self.w.triggers[t];
-                if tr.once && self.s.fired.contains(&t) {
+                if tr.once && self.s.fired.contains(&t) || !tr.once && self.fired_now.contains(&t) {
+                    continue;
+                }
+                if tr.tick && !self.ticked {
                     continue;
                 }
                 let when = tr.when.clone();
@@ -1155,7 +1970,11 @@ impl Engine {
                     continue;
                 }
                 let tr = self.w.triggers[t].clone();
-                self.s.fired.insert(t);
+                if tr.once {
+                    self.s.fired.insert(t);
+                } else {
+                    self.fired_now.insert(t);
+                }
                 if !tr.text.is_empty() {
                     self.blank();
                     let s = self.pick(&tr.text);
@@ -1177,6 +1996,13 @@ impl Engine {
 
     /// Commands for tap buttons, most useful first.
     pub fn suggestions(&mut self) -> Vec<String> {
+        self.probing = true;
+        let s = self.suggest();
+        self.probing = false;
+        s
+    }
+
+    fn suggest(&mut self) -> Vec<String> {
         match self.s.mode {
             Mode::Over => return vec!["RESTART".into(), "ENDINGS".into()],
             Mode::Choosing(c) => {
@@ -1189,6 +2015,11 @@ impl Engine {
             Mode::Playing => {}
         }
         let mut s: Vec<String> = Vec::new();
+        if let Some((e, _)) = self.s.encounter {
+            for i in self.encounter_options() {
+                s.push(self.w.events[e].options[i].label.to_uppercase());
+            }
+        }
         for a in 0..self.w.actions.len() {
             let act = &self.w.actions[a];
             if act.button.is_empty() || !self.action_here(a) || (act.once && self.s.used_actions.contains(&a)) {
@@ -1227,23 +2058,60 @@ impl Engine {
                 }
             }
         }
+        if self.s.in_car && self.at_car() {
+            s.push(if self.s.station.is_some() { "CHANGE STATION" } else { "RADIO ON" }.into());
+            if self.s.station.is_some() {
+                s.push("RADIO OFF".into());
+            }
+        }
+        if self.unread() > 0 {
+            s.push("PHONE".into());
+        }
         s.extend(["JOURNAL", "STATS", "INVENTORY", "HELP"].map(String::from));
         s
     }
 
+    /// Small things the UI shows: clock, radio, phone badge, completion.
+    /// One `key=value` per line.
+    pub fn hud_state(&mut self) -> String {
+        let station = match (self.s.in_car, self.s.station) {
+            (true, Some(st)) => self.w.stations[st].name.clone(),
+            _ => String::new(),
+        };
+        format!(
+            "time={}\nnight={}\nchase={}\nday={}\nstation={}\nnow={}\nunread={}\ncompletion={}\n",
+            if self.has_clock() { self.clock() } else { String::new() },
+            (self.has_clock() && self.is_night()) as u8,
+            self.s.flags.contains("pursuit") as u8,
+            self.stat("day"),
+            station,
+            self.now_playing,
+            self.unread(),
+            self.completion_pct(),
+        )
+    }
+
     /// What the soundtrack should play: "mood|heat|notice". The mood comes
     /// from the room, else its district; choices play "tension", endings "ending".
-    pub fn music(&self) -> String {
+    /// Order: game over, a choice, `[[soundtrack]]` rules (a police chase),
+    /// the car radio, the room, its district.
+    pub fn music(&mut self) -> String {
+        let rule = (0..self.w.soundtrack.len()).find(|&i| {
+            let when = self.w.soundtrack[i].when.clone();
+            !when.iter().any(|c| c.starts_with("chance:")) && self.check_all(&when)
+        });
         let r = &self.w.rooms[self.s.room];
         let mood = match self.s.mode {
             Mode::Over => "ending",
             Mode::Choosing(_) => "tension",
+            Mode::Playing if rule.is_some() => &self.w.soundtrack[rule.unwrap_or(0)].music,
+            Mode::Playing if self.s.in_car && self.s.station.is_some() => {
+                &self.w.stations[self.s.station.unwrap_or(0)].music
+            }
             Mode::Playing if !r.music.is_empty() => &r.music,
-            Mode::Playing => self
-                .w
-                .find("district", &r.district)
-                .map(|d| self.w.districts[d].music.as_str())
-                .unwrap_or(""),
+            Mode::Playing => {
+                self.w.find("district", &r.district).map(|d| self.w.districts[d].music.as_str()).unwrap_or("")
+            }
         };
         let mood = if mood.is_empty() { "motel" } else { mood };
         format!("{}|{}|{}", mood, self.stat("heat"), self.stat(&self.w.game().meter))
@@ -1259,15 +2127,15 @@ impl Engine {
 
     pub fn map_view(&self) -> MapView {
         let here = &self.w.rooms[self.s.room];
-        let district = self
-            .w
-            .find("district", &here.district)
-            .map(|d| self.w.districts[d].name.clone())
-            .unwrap_or_default();
+        let district =
+            self.w.find("district", &here.district).map(|d| self.w.districts[d].name.clone()).unwrap_or_default();
         let ids: Vec<usize> = (0..self.w.rooms.len()).filter(|&r| self.w.rooms[r].district == here.district).collect();
         let known = |r: usize| {
             self.s.visited[r]
-                || self.w.rooms[r].exits.values().any(|e| self.w.find("room", e.to()).is_some_and(|n| self.s.visited[n]))
+                || self.w.rooms[r]
+                    .exits
+                    .values()
+                    .any(|e| self.w.find("room", e.to()).is_some_and(|n| self.s.visited[n]))
         };
         let rooms: Vec<MapRoom> = ids
             .iter()
@@ -1357,7 +2225,9 @@ impl Engine {
     /// Restore a save made by `save()`. On success the screen shows where
     /// you are; on failure nothing changes.
     pub fn load(&mut self, src: &str) -> bool {
-        let Some(st) = State::load(&self.w, src) else { return false };
+        let Some(st) = State::load(&self.w, src) else {
+            return false;
+        };
         self.s = st;
         self.endings_found = src
             .lines()

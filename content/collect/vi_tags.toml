@@ -1,0 +1,215 @@
+# VI TAGS: somebody has been spray-painting "VI" all over Vice City. SEARCH
+# in the right places to find all 24. Some only show under the neon at night.
+# Who's doing it? Find them all.
+
+[[collection]]
+id = "tags"
+name = "VI Tags"
+hint = "Somebody's been spray-painting VI all over Vice City. SEARCH everywhere. Some only show up under the neon at night."
+reward = "+$1000  +20 REP. The Tagger reveals himself."
+on_complete = ["cash+1000", "rep+20", "notice+5", "text:tagger|you found all of them. ok. it's me. kevin. from 2031. i can't tell you when it comes out. but i can tell you this: you were living in it the whole time.", "post:@pinkneon|whoever found every VI tag in this city... respect. now go outside."]
+
+[[contact]]
+id = "tagger"
+name = "??? (The Tagger)"
+words = ["tagger", "unknown", "???"]
+voicemail = ["The number rings once, then plays a recording of a crowd counting down from ten. It stops at one.", "A voicemail greeting: 'You've reached the future. The future is busy. Leave a message after the... no, not yet. Not yet.'"]
+
+[[trigger]]
+id = "tagger_hello"
+when = ["tags>=1"]
+effects = ["text:tagger|u found one. there are 23 more. some only come out at night. VI is coming. (it's not. not yet.)"]
+
+[[trigger]]
+id = "tagger_halfway"
+when = ["tags>=12"]
+effects = ["text:tagger|halfway. you're better at this than the cops. and the cops have a helicopter."]
+
+[[trigger]]
+id = "tagger_close"
+when = ["tags>=20"]
+effects = ["text:tagger|4 left. check where the money sleeps, where the boats are, and where the gators dance at night."]
+
+# ---------------------------------------------------------------- Flamingo Heights
+
+[[secret]]
+id = "tag_alley"
+collection = "tags"
+room = "back_alley"
+name = "Back Alley"
+text = "Under the 'VI WHEN??' graffiti, behind the dumpster, smaller and neater: a perfect stenciled VI, with a tiny date next to it that's been scratched out."
+
+[[secret]]
+id = "tag_lot"
+collection = "tags"
+room = "motel_lot"
+when = ["time:night"]
+name = "Pink Flamingo Lot (night)"
+text = "When the VACANCY sign flickers off, the shadow it leaves on the asphalt spells VI. Somebody bent the neon tubes on purpose."
+
+[[secret]]
+id = "tag_ave"
+collection = "tags"
+room = "flamingo_ave"
+name = "Flamingo Avenue"
+text = "On the back of a bus stop ad for a payday loan place: a VI tag, sprayed right over the interest rate. A public service."
+
+[[secret]]
+id = "tag_gas"
+collection = "tags"
+room = "gas_station"
+name = "Gas 'n' Gulp"
+text = "On the hot dog roller, carved into the grease shield: VI. Marty swears it's been there since he started. Marty started in 1991."
+
+[[secret]]
+id = "tag_suds"
+collection = "tags"
+room = "laundromat"
+name = "Suds City"
+text = "Inside the lid of Machine 4, the one that only spins one sock: VI, in laundry marker."
+
+[[secret]]
+id = "tag_spray"
+collection = "tags"
+room = "spray_shop"
+name = "Spray & Pray"
+text = "On Lazaro's paint chip wall, between Alibi Teal and Getaway Grey, a chip that just says VI. Lazaro: 'Not mine. It showed up. I don't ask.'"
+
+# ---------------------------------------------------------------- Vice Beach
+
+[[secret]]
+id = "tag_neon"
+collection = "tags"
+room = "neon_mile"
+when = ["time:night"]
+name = "The Neon Mile (night)"
+text = "At night, two burned-out letters on a hotel sign leave only V and I glowing. Every night. Same letters. That's not a coincidence."
+
+[[secret]]
+id = "tag_club"
+collection = "tags"
+room = "club_velvet"
+name = "Club Velvet"
+text = "Under the DJ booth, in glow-in-the-dark paint: VI. Moose says he's never seen it. Moose is lying. Moose's shoes have glow paint on them."
+
+[[secret]]
+id = "tag_ink"
+collection = "tags"
+room = "regret_ink"
+name = "Regret Ink"
+text = "In Shaky Dale's flash book, between a dolphin and a skull: a design that's just VI. 'Most requested tattoo of the year,' Dale says. 'Nobody knows why.'"
+
+[[secret]]
+id = "tag_gym"
+collection = "tags"
+room = "iron_flamingo"
+name = "The Iron Flamingo"
+text = "Scratched into the heaviest dumbbell in the gym: VI. Chad says only a legend could lift it to carve that. Chad tried. Chad's back is still recovering."
+
+[[secret]]
+id = "tag_beach"
+collection = "tags"
+room = "the_beach"
+name = "Vice Beach"
+text = "On the lifeguard tower, facing the sea, so only boats can see: a huge VI. Who's it for? Who's out there?"
+
+[[secret]]
+id = "tag_pier"
+collection = "tags"
+room = "pelican_pier"
+name = "Pelican Pier"
+text = "Under the pier, on a piling, crusted with barnacles: VI. It's old. Older than it should be. The barnacles have barnacles."
+
+# ---------------------------------------------------------------- Port Gator
+
+[[secret]]
+id = "tag_docks"
+collection = "tags"
+room = "dock_road"
+name = "Dock Road"
+text = "On the speedboat the crane is holding in the air, on the hull, facing down: VI. Somebody tagged a boat that's been forty feet in the air for six years."
+
+[[secret]]
+id = "tag_warehouse"
+collection = "tags"
+room = "warehouse_9"
+name = "Warehouse 9"
+text = "Stenciled on a shipping pallet: VI, and under it, 'FRAGILE: CONTAINS HYPE.'"
+
+[[secret]]
+id = "tag_yard"
+collection = "tags"
+room = "container_yard"
+name = "Container Yard"
+text = "Not on Container VI (too obvious): on the container next to it. Just VI, and an arrow pointing at the other one. A tagger with a sense of humor."
+
+# ---------------------------------------------------------------- Palmetto Glades
+
+[[secret]]
+id = "tag_bait"
+collection = "tags"
+room = "bait_shop"
+name = "Bait & Switch"
+text = "In the live bait tank, at the bottom, a rock painted with VI. The minnows swim around it in a circle, respectfully."
+
+[[secret]]
+id = "tag_trailer"
+collection = "tags"
+room = "earl_trailer"
+name = "Earl's Trailer"
+text = "On the bottom of Earl's bathtub hot tub: VI. 'Been there since I bought it,' Earl says. 'Thought it meant six. I got six toes on one foot. Figured it was a sign.'"
+
+[[secret]]
+id = "tag_airboat"
+collection = "tags"
+room = "airboat_dock"
+name = "Airboat Dock"
+text = "Painted on the airboat's big fan cage, so when it spins, it blurs: VI VI VI VI VI."
+
+[[secret]]
+id = "tag_ranch"
+collection = "tags"
+room = "gator_farm"
+when = ["time:night"]
+name = "Big Gator Ranch (night)"
+text = "At night, the gators line up along the fence to sleep. From the walkway, if you squint, their glowing eyes spell VI. You don't know how. The gators know how."
+
+# ---------------------------------------------------------------- Banker's Row
+
+[[secret]]
+id = "tag_plaza"
+collection = "tags"
+room = "row_plaza"
+when = ["time:night"]
+name = "Row Plaza (night)"
+text = "At night, the office lights left on in two towers form a V and an I. Somebody bribed a cleaning crew. You respect it."
+
+[[secret]]
+id = "tag_cops"
+collection = "tags"
+room = "police_hq"
+name = "Police HQ"
+text = "On the Most Wanted board, someone has added a poster. The suspect's face is just the letters VI. The reward is listed as 'when it's ready.'"
+
+[[secret]]
+id = "tag_bank"
+collection = "tags"
+room = "savings_loan"
+name = "Leonida Savings & Loan"
+text = "Inside the empty vault, on the floor, in chalk: VI. The only thing anyone has ever found in there."
+
+[[secret]]
+id = "tag_autos"
+collection = "tags"
+room = "sunshine_autos"
+name = "Sunshine Autos"
+text = "Under the hood of the cheapest car on the lot: VI, in engine grease. Gary says it 'adds value.'"
+
+# ---------------------------------------------------------------- Coral Keys
+
+[[secret]]
+id = "tag_yachts"
+collection = "tags"
+room = "yacht_club"
+name = "Coral Keys Yacht Club"
+text = "On the stern of Pratt's yacht, under INDICTMENT-FREE, very small: VI. Kingsley Pratt has no idea. That makes it so much better."

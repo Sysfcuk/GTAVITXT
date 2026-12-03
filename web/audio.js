@@ -8,6 +8,7 @@
 //   * heat 2+ doubles the hi-hats, 3+ adds a police-siren synth, 4+ pushes the tempo
 //   * notice opens the pad's filter and, past 50%, adds sparkle bells
 //   * mood changes land on the next bar
+//   * in your car the radio station picks the mood; a police chase plays "chase"
 // Stingers play over the music for cutscenes and game events.
 const Audio80 = (() => {
   const KEY = 'gts-sound';
@@ -24,6 +25,9 @@ const Audio80 = (() => {
     sparse: { kick: 'x.........x.....', snare: '............x...', hat: '', vol: 0.5 },
     heart: { kick: 'x..x............', snare: '', hat: '', vol: 0.7 },
     none: { kick: '', snare: '', hat: '', vol: 0 },
+    latin: { kick: 'x.....x.x.......', snare: '...x..x....x..x.', hat: 'x.x.x.x.x.x.x.x.', clap: true, vol: 0.85 },
+    rock: { kick: 'x.x.....x.x..x..', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', vol: 0.95 },
+    chase: { kick: 'x..x..x.x..x..x.', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', vol: 1 },
   };
   // key: MIDI root. prog: [quality, semitones from key]. bars: bars per chord.
   const MOODS = {
@@ -36,6 +40,12 @@ const Audio80 = (() => {
     keys: { bpm: 98, key: 49, prog: [['M7', 0], ['m7', -1], ['m7', -3], ['M7', -5]], drums: 'soft', bass: 'oct8', arp: 'up8', lead: 1, bright: 0.7 },
     party: { bpm: 124, key: 49, prog: [['M7', 0], ['m7', -1], ['m7', -3], ['M7', -5]], drums: 'four', bass: 'off', arp: 'up16', lead: 0.6, bright: 0.75 },
     tension: { bpm: 84, key: 45, prog: [['m', 0], ['M', 1], ['m', 0], ['M', -5]], drums: 'heart', bass: 'long', arp: '', lead: 0, bright: 0.1 },
+    // the car radio stations (content/radio/stations.toml) and the police chase
+    wave: { bpm: 100, key: 52, prog: [['M7', 0], ['m7', 4], ['M7', 5], ['M', 7]], drums: 'drive', bass: 'oct8', arp: 'up16', lead: 1, bright: 0.7 },
+    freestyle: { bpm: 118, key: 53, prog: [['m', 0], ['M', -4], ['M', -2], ['M', -5]], drums: 'latin', bass: 'off', arp: 'up16', lead: 0.9, bright: 0.65 },
+    rock: { bpm: 132, key: 52, prog: [['M', 0], ['M', 5], ['M', 7], ['M', 5]], drums: 'rock', bass: 'pulse8', arp: '', lead: 1.2, bright: 0.5, power: true },
+    talk: { bpm: 70, key: 48, prog: [['M7', 0], ['M7', 5]], bars: 2, drums: 'none', bass: 'long', arp: '', lead: 0, bright: 0.2 },
+    chase: { bpm: 148, key: 45, prog: [['m', 0], ['m', 0], ['M', -4], ['M', -2]], drums: 'chase', bass: 'pulse16', arp: 'down8', lead: 0.7, bright: 0.45 },
     ending: { bpm: 76, key: 48, prog: [['M', 0], ['M', 7], ['m', 9], ['M', 5]], bars: 2, drums: 'none', bass: 'long', arp: 'up8', lead: 0.6, bright: 0.8 },
   };
 
@@ -236,6 +246,12 @@ const Audio80 = (() => {
       if (notice >= 0.5) bell(t + sp * 8, fold(root, 76) + tones[tones.length - 1], 0.04 + notice * 0.03, pump);
     }
 
+    // rock: palm-muted power chords on the eighths
+    if (m.power && ix % 2 === 0) {
+      const pr = fold(root, 40);
+      [0, 7, 12].forEach((iv) => tone(t, mtof(pr + iv), sp * (ix % 8 === 0 ? 1.8 : 0.7), { gain: 0.05, cutoff: 1400, q: 3, release: 0.05, detune: [-9, 9] }));
+    }
+
     // arpeggio
     if (m.arp) {
       const every = m.arp.endsWith('16') ? 1 : 2;
@@ -365,6 +381,45 @@ const Audio80 = (() => {
       [48, 55, 60, 64, 67, 72].forEach((n) => tone(t, mtof(n), 3, { gain: 0.06, attack: 0.4, release: 2.5, dest: fxBus, cutoff: 3000, detune: [-12, 0, 12], rev: 0.8 }));
       noiseHit(t, 3, { freq: 4000, gain: 0.08, dest: fxBus, rev: 0.6 });
     },
+    drive(t) { // ignition, then the radio tuning in
+      duck(1.2, 0.5);
+      tone(t, 50, 0.7, { gain: 0.1, glideTo: 150, glide: 0.6, dest: fxBus, cutoff: 700, q: 4, release: 0.2 });
+      noiseHit(t + 0.5, 0.35, { type: 'bandpass', freq: 2500, q: 3, gain: 0.05, dest: fxBus });
+      tone(t + 0.55, 1200, 0.25, { type: 'sine', gain: 0.02, glideTo: 600, dest: fxBus });
+    },
+    chase(t) { // siren whoop and alarm hits
+      duck(2, 0.4);
+      tone(t, 500, 0.6, { type: 'square', gain: 0.05, glideTo: 1100, glide: 0.6, dest: fxBus, cutoff: 2600, rev: 0.3 });
+      tone(t + 0.6, 1100, 0.5, { type: 'square', gain: 0.05, glideTo: 500, glide: 0.5, dest: fxBus, cutoff: 2600, rev: 0.3 });
+      [0, 0.15, 0.3].forEach((d) => { kick(t + 1.2 + d, 1); [45, 52, 57].forEach((n) => tone(t + 1.2 + d, mtof(n), 0.08, { gain: 0.06, dest: fxBus, cutoff: 2000, detune: [-10, 10] })); });
+    },
+    escape(t) { // relief: a rising major arpeggio
+      duck(1.8, 0.5);
+      [57, 61, 64, 69, 73].forEach((n, i) => tone(t + i * 0.09, mtof(n + 12), 0.15, { gain: 0.06, dest: fxBus, cutoff: 3500, detune: [-8, 8], rev: 0.5, del: 0.3 }));
+      noiseHit(t, 0.8, { type: 'bandpass', freq: 3000, sweepTo: 300, gain: 0.05, dest: fxBus });
+    },
+    heist(t) { // pencil-on-blueprint plucks over a low drone
+      duck(4, 0.3);
+      tone(t, mtof(33), 3.5, { gain: 0.1, attack: 0.5, release: 1, dest: fxBus, cutoff: 600, detune: [-6, 6] });
+      [69, 72, 76, 72, 69, 67, 69, 76].forEach((n, i) => tone(t + 0.4 + i * 0.25, mtof(n), 0.05, { type: 'triangle', gain: 0.07, dest: fxBus, release: 0.25, del: 0.4, rev: 0.3 }));
+    },
+    raid(t) { // brawl hits, then the job-done brass
+      duck(2, 0.4);
+      for (let i = 0; i < 5; i++) {
+        noiseHit(t + i * 0.22, 0.12, { type: 'lowpass', freq: 1200, gain: 0.2, dest: fxBus });
+        kick(t + i * 0.22, 0.6);
+      }
+      STINGS.mission(t + 1.4);
+    },
+    collect(t) { // full set: a long fanfare of bells
+      duck(3, 0.3);
+      [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => bell(t + i * 0.09, n, 0.06));
+      [60, 64, 67, 72].forEach((n) => tone(t + 0.7, mtof(n + 12), 1.4, { gain: 0.05, attack: 0.03, release: 1.2, dest: fxBus, cutoff: 4000, detune: [-10, 10], rev: 0.6 }));
+    },
+    tag(t) { // rattle and hiss of a spray can
+      for (let i = 0; i < 4; i++) tone(t + i * 0.07, 2200, 0.02, { type: 'square', gain: 0.015, dest: fxBus, cutoff: 4000 });
+      noiseHit(t + 0.35, 0.7, { freq: 6000, gain: 0.05, dest: fxBus });
+    },
     intro(t) {
       [45, 57, 64, 69].forEach((n) => tone(t, mtof(n), 3, { gain: 0.05, attack: 1.5, release: 2, dest: fxBus, cutoff: 2000, detune: [-12, 0, 12], rev: 0.8 }));
     },
@@ -398,7 +453,8 @@ const Audio80 = (() => {
       if (!ctx || !enabled || !STINGS[kind]) return;
       STINGS[kind](ctx.currentTime + 0.02);
     },
-    /** Engine fx bits: 1 notice up, 2 moved, 4 ending, 8 love, 16 heat up. */
+    /** Engine fx bits: 1 notice up, 2 moved, 4 ending, 8 love, 16 heat up,
+     *  32 phone message, 64 collectible found, 128 radio. */
     fx(bits) {
       if (!ctx || !enabled || !bits) return;
       const t = ctx.currentTime + 0.01;
@@ -408,6 +464,12 @@ const Audio80 = (() => {
         tone(t, 80, 0.3, { type: 'sine', gain: 0.25, glideTo: 40, dest: fxBus });
         tone(t, 760, 0.15, { type: 'square', gain: 0.03, glideTo: 980, dest: fxBus, cutoff: 2500 });
       }
+      if (bits & 32) { // phone buzz, then a text chime
+        for (let i = 0; i < 2; i++) tone(t + i * 0.18, 140, 0.1, { type: 'square', gain: 0.03, dest: fxBus, cutoff: 400 });
+        bell(t + 0.4, 88, 0.045); bell(t + 0.52, 93, 0.045);
+      }
+      if (bits & 64) [84, 88, 91, 96].forEach((n, i) => bell(t + i * 0.05, n, 0.05)); // found a collectible
+      if (bits & 128) noiseHit(t, 0.4, { type: 'bandpass', freq: 2200, sweepTo: 900, q: 2, gain: 0.04, dest: fxBus }); // radio static
       if (bits & 2) noiseHit(t, 0.25, { type: 'bandpass', freq: 500, sweepTo: 1500, gain: 0.025, dest: fxBus, attack: 0.08 });
     },
     /** A soft key blip. */

@@ -24,11 +24,19 @@ reward = "+10 REP"
 on_complete = ["rep+10", "notice+5"]
 
 [[mission]]
+id = "heist_plan"
+act = 3
+title = "The Plan"
+giver = "rosa"
+summary = "Every big score starts on a table in a back room. Rosa has the blueprints. You have a crew. Pick how you go in, and who handles security. Choose badly and it all goes wrong."
+steps = ["Plan the Big Score with Abuela Rosa in the Lucky Pawn's back room."]
+
+[[mission]]
 id = "big_score"
 act = 3
 title = "The Big Score"
 giver = "rosa"
-summary = "The party. The vault. The biggest score in Leonida history. Your crew is ready. This is how a nobody becomes a kingpin."
+summary = "The quiet way. The party. The vault. The biggest score in Leonida history. Your crew is ready. This is how a nobody becomes a kingpin."
 steps = [
     "Get into Pratt's party through the mansion gates.",
     "Find out the vault code. Pratt loves to brag.",
@@ -58,11 +66,98 @@ id = "getaway_boat"
 when = ["mission:getaway=1", "flag:boat"]
 effects = ["advance:getaway"]
 
+[[mission]]
+id = "big_score_loud"
+act = 3
+alternative_to = "big_score"
+title = "The Big Score (Loud)"
+giver = "rosa"
+summary = "The loud way. No party, no small talk: the boat, the sea wall, and a very big noise. Then the vault."
+steps = ["Take the boat from the Coral Keys Yacht Club and hit the sea wall.", "Make your choice."]
+reward = "LEGEND"
+
 [[trigger]]
 id = "big_score_start"
 when = ["done:invite", "done:getaway"]
-text = "@dim Rosa texts you: 'Suit. List. Boat. Crew. Tonight, mijo. Don't do anything stupid.' Then, a second text: 'You will do something stupid.'"
-effects = ["start:big_score"]
+effects = ["text:rosa|Suit. List. Boat. Crew. Come to the shop, mijo. The back room. We plan.", "text:rosa|And don't do anything stupid before we plan. After, fine.", "start:heist_plan"]
+
+# ---------------------------------------------------------------- planning
+
+[[action]]
+id = "plan_heist"
+at = ["pawn_shop"]
+verbs = ["plan", "plan heist", "plan big score", "plan score", "plan job", "back room", "blueprints"]
+button = "PLAN THE BIG SCORE"
+when = ["active:heist_plan"]
+text = '''
+Rosa pulls the beaded curtain shut, sweeps the ledger off the card table and unrolls Pratt's blueprints. She weighs the corners down with a gold watch, a brass knuckle, a rosary and a mango.
+ABUELA ROSA: Two ways in, mijo. The front door, in your nice suit, with a drink in your hand. Or the sea wall, with a boat and a very loud noise.
+ABUELA ROSA: Quiet is smart. Loud is fast. Fast is also how people end up on the news. Choose.
+@dim You plan until the sun goes down. Pratt's party starts at dark.
+'''
+effects = ["clock:21", "cutscene:heist|THE PLAN|PRATT MANSION", "choice:heist_approach"]
+
+[[choice]]
+id = "heist_approach"
+prompt = "@title HOW DO YOU GO IN?"
+
+[[choice.options]]
+label = "Quiet: walk in as party guests"
+verbs = ["quiet", "guests", "party", "front door", "walk in", "suit"]
+text = "ABUELA ROSA: The front door. Linen, champagne, a smile. You get the code, you go down, nobody knows. Good. Now: the guard on the vault stairs."
+effects = ["set:plan_quiet", "unset:plan_loud", "choice:heist_crew"]
+
+[[choice.options]]
+label = "Loud: hit the sea wall by boat"
+verbs = ["loud", "sea wall", "wall", "boat", "boom"]
+text = "ABUELA ROSA: The sea wall. Ay. Your boat, the wall, a hole, the vault. Fast and dumb. I love it. I hate it. Now: who keeps the alarms quiet while you make all that noise?"
+effects = ["set:plan_loud", "unset:plan_quiet", "choice:heist_crew"]
+
+[[choice]]
+id = "heist_crew"
+prompt = "@title WHO HANDLES SECURITY?"
+
+[[choice.options]]
+label = "Tito hacks the keypad"
+verbs = ["tito", "hack", "keypad", "hacker"]
+when = ["crew:tito", "flag:plan_quiet"]
+text = "TITO: Easy. I'll be in Pratt's security system before you finish your first shrimp. You get in the party, I open the stairs. You won't even need the code."
+effects = ["set:job_tito", "unset:job_neon", "unset:job_earl", "complete:heist_plan", "start:big_score", "cutscene:heist|THE QUIET WAY|TITO OPENS THE STAIRS"]
+
+[[choice.options]]
+label = "Tito kills the alarms"
+verbs = ["tito", "hack", "alarms", "hacker"]
+when = ["crew:tito", "flag:plan_loud"]
+text = "TITO: Loud, huh? Okay. I kill the alarms, you make the hole. Cops won't hear a thing until it's on the news. It will be on the news."
+effects = ["set:job_tito", "unset:job_neon", "unset:job_earl", "complete:heist_plan", "start:big_score_loud", "cutscene:heist|THE LOUD WAY|TITO KILLS THE ALARMS"]
+
+[[choice.options]]
+label = "DJ Neon fogs the stairs"
+verbs = ["neon", "dj", "fog", "fog machine"]
+when = ["crew:neon", "flag:plan_quiet"]
+text = "DJ NEON: When you head for the stairs, I drop the biggest fog of my career. Nobody upstairs sees a thing. You'll still need Pratt's code, though. He loves to brag. Get him talking."
+effects = ["set:job_neon", "unset:job_tito", "unset:job_earl", "complete:heist_plan", "start:big_score", "cutscene:heist|THE QUIET WAY|NEON FOGS THE STAIRS"]
+
+[[choice.options]]
+label = "DJ Neon brings the fog machine"
+verbs = ["neon", "dj", "fog", "fog machine"]
+when = ["crew:neon", "flag:plan_loud"]
+text = "DJ NEON: On the BOAT? With the big fog machine? Oh, that's cinematic. That's a music video. Let's GO.\n@dim Rosa opens her mouth to say something. Then she closes it. She'll let you learn."
+effects = ["set:job_neon", "unset:job_tito", "unset:job_earl", "complete:heist_plan", "start:big_score_loud", "cutscene:heist|THE LOUD WAY|NEON BRINGS THE FOG"]
+
+[[choice.options]]
+label = "Earl lets Sir Chompsalot loose"
+verbs = ["earl", "gator", "chompsalot", "distraction"]
+when = ["crew:earl", "flag:plan_quiet"]
+text = "EARL: A gator at a fancy party! Nobody watches the stairs when there's a gator by the shrimp. Foolproof, partner.\n@dim Rosa makes the sign of the cross. Twice."
+effects = ["set:job_earl", "unset:job_tito", "unset:job_neon", "complete:heist_plan", "start:big_score", "cutscene:heist|THE QUIET WAY|EARL BRINGS THE GATOR"]
+
+[[choice.options]]
+label = "Earl drives the boat"
+verbs = ["earl", "drive", "boat", "captain"]
+when = ["crew:earl", "flag:plan_loud"]
+text = "EARL: Boats is my life, partner. Point me at a wall. I'll go through it. I've gone through worse. I've gone through a Waffle House."
+effects = ["set:job_earl", "unset:job_tito", "unset:job_neon", "complete:heist_plan", "start:big_score_loud", "cutscene:heist|THE LOUD WAY|EARL DRIVES THROUGH THE WALL"]
 
 [[trigger]]
 id = "big_score_party"
@@ -70,9 +165,83 @@ when = ["mission:big_score=1", "room:mansion_party"]
 text = "DJ Neon, from the floating platform, points at you and fires a fog machine. The whole party turns. For one second, everyone in Leonida who matters is looking at you."
 effects = ["advance:big_score", "cutscene:party", "fx:flash"]
 
+# Tito opens the stairs: no need for Pratt's code.
+[[trigger]]
+id = "tito_keypad"
+when = ["mission:big_score=2", "flag:job_tito"]
+text = "TITO (in your earpiece): Keypad's mine, bro. Guard thinks it's broken. Stairs are open. Go DOWN."
+effects = ["set:vault_code", "advance:big_score"]
+
+# A gator at a party: it all goes wrong.
+[[trigger]]
+id = "earl_chaos"
+when = ["mission:big_score=2", "flag:job_earl"]
+text = '''
+Earl opens a cooler by the pool. Sir Chompsalot walks out, very slowly, toward the shrimp tower.
+Nobody watches the stairs. Correct. Everybody screams, runs, falls in the pool, and calls the police. Security locks down the whole mansion. The vault level seals with a sound like a bank closing forever. Two guards carry you out by your linen.
+@warn ABORT. The heist is off. And the cops are outside.
+'''
+effects = ["reset:big_score", "reset:heist_plan", "unset:job_earl", "heat=4", "set:pursuit", "pursuit=0", "cutscene:chase", "text:rosa|A GATOR. At a PARTY. Get away from those cops and come back to the shop. We plan again. Without the gator.", "start:heist_plan", "goto:mansion_gate"]
+
+# Neon's fog covers you going down: nobody saw a thing.
+[[trigger]]
+id = "neon_fog"
+when = ["mission:big_score=3", "room:vault_hall", "flag:job_neon"]
+text = "@dim Behind you, the biggest fog of DJ Neon's career rolls down the stairs. Upstairs, nobody saw a thing. As far as Vice City knows, you were never here."
+effects = ["heat=0"]
+
 [[trigger]]
 id = "big_score_vault"
 when = ["mission:big_score=3", "room:vault_hall"]
+effects = ["advance:big_score", "set:at_vault"]
+
+# ---------------------------------------------------------------- the loud way
+
+[[action]]
+id = "sea_wall_fog"
+at = ["yacht_club"]
+verbs = ["hit wall", "hit sea wall", "ram wall", "sea wall", "go loud", "start heist"]
+button = "HIT THE SEA WALL"
+when = ["mission:big_score_loud=1", "flag:job_neon"]
+priority = 2
+text = '''
+DJ Neon sets up the big fog machine on the bow. You hit the sea wall at full speed. The fog machine falls over, pumps a cloud the size of a hurricane into Pratt's air vents, and sets off every smoke alarm and sprinkler on Coral Keys. Then the fire department arrives. Then the police. Then a news helicopter.
+DJ NEON: ...Cinematic, though.
+@warn ABORT. The vault seals. Every siren in Leonida is coming your way.
+'''
+effects = ["reset:big_score_loud", "reset:heist_plan", "unset:job_neon", "heat=4", "set:pursuit", "pursuit=0", "cutscene:chase", "text:rosa|I saw it on the news. Mijo. Come back to the shop. We plan again. NO FOG.", "start:heist_plan"]
+
+[[action]]
+id = "sea_wall_tito"
+at = ["yacht_club"]
+verbs = ["hit wall", "hit sea wall", "ram wall", "sea wall", "go loud", "start heist"]
+button = "HIT THE SEA WALL"
+when = ["mission:big_score_loud=1", "flag:job_tito"]
+priority = 1
+text = '''
+The boat roars across the black water toward Pratt's mansion, straight at the sea wall. At the last second: a shaped charge, a flash, and a hole in Leonida's most expensive wall.
+@dim Tito has every alarm on Coral Keys looping a recording of silence. Under the music of the party upstairs, nobody hears a thing. You climb through the wall, down a service corridor, and into a marble hall lit pink by neon strips.
+'''
+effects = ["heat=3", "rep+5", "cutscene:robbery", "advance:big_score_loud", "set:at_vault", "goto:vault_hall"]
+
+[[action]]
+id = "sea_wall_earl"
+at = ["yacht_club"]
+verbs = ["hit wall", "hit sea wall", "ram wall", "sea wall", "go loud", "start heist"]
+button = "HIT THE SEA WALL"
+when = ["mission:big_score_loud=1", "flag:job_earl"]
+priority = 1
+text = '''
+Earl, in his captain's hat, guns the boat across the black water toward Pratt's mansion, straight at the sea wall. At the last second: a shaped charge, a flash, and a hole in Leonida's most expensive wall.
+@dim Every alarm on Coral Keys goes off at once. EARL: Go, partner! I'll keep the engine running! I'll keep ALL the engines running! You climb through the wall, down a service corridor, and into a marble hall lit pink by neon strips.
+'''
+effects = ["heat=4", "rep+5", "cutscene:robbery", "advance:big_score_loud", "set:at_vault", "goto:vault_hall"]
+
+# ---------------------------------------------------------------- the vault
+
+[[trigger]]
+id = "meet_lucia"
+when = ["flag:at_vault", "room:vault_hall"]
 text = '''
 You punch in 6-6. The hall door slides open.
 Someone is already here.
@@ -83,7 +252,7 @@ JASON: ...Who's this guy?
 LUCIA: No idea. Hey. You. Are you security?
 @dim Every moment of the last few weeks comes down to this one.
 '''
-effects = ["set:met_lucia", "advance:big_score", "cutscene:door", "notice+10", "choice:finale"]
+effects = ["set:met_lucia", "cutscene:door", "notice+10", "choice:finale"]
 
 [[choice]]
 id = "finale"

@@ -17,6 +17,25 @@ Three acts across six districts:
 
 Ten endings. Lucia's Notice, the pink bar, decides which ones you can reach.
 
+The city around you is alive:
+- **A clock.** Day and night, shops and secrets that only open after dark,
+  and a sky that changes with the hour.
+- **Car radio.** Four made-up stations with hosts who react to your crimes,
+  songs and terrible ads.
+- **Cops.** From two stars of heat, the police can spot you. Floor it, run,
+  hide, bribe, or get busted and lose 30% of your cash. Spray & Pray will
+  repaint your car.
+- **A phone.** Contacts to call for hints, texts that move the story, and
+  Vibez, the city's social feed, where Lucia posts as @pinkneon. Jason posts
+  too.
+- **Street life.** Muggings, selfies, gang tolls, armored trucks, and
+  reactions to your rank.
+- **The big score.** Plan it: the quiet way or the loud way, and pick who
+  helps. A bad pairing goes wrong.
+- **An empire to defend.** Gangs raid the businesses you own.
+- **Collectibles.** 6 cars (faster cars outrun cops) and 24 hidden VI tags.
+  COMPLETION counts everything toward 100%.
+
 Along the way, eccentric strangers offer side stories that go nowhere,
 gloriously:
 - a time traveler from 2031;
@@ -40,8 +59,10 @@ On phones, tap the buttons under the screen: they change with each room and
 only offer exits that exist. The keyboard button opens the keyboard for typing.
 
 Commands: `N/S/E/W`, `LOOK`, `EXAMINE`, `TAKE`, `TALK TO`, `DRIVE TO`,
-`JOURNAL`, `STATS`, `SLEEP`, `ENDINGS`, `HELP`, plus whatever each place
-offers (`ROB`, `BUY`, `BRIBE`...). The game autosaves in your browser.
+`RADIO`, `CHANGE STATION`, `PHONE`, `CALL`, `TEXTS`, `FEED`, `SEARCH`,
+`COMPLETION`, `TIME`, `JOURNAL`, `STATS`, `SLEEP`, `ENDINGS`, `HELP`, plus
+whatever each place offers (`ROB`, `BUY`, `BRIBE`...). The phone button opens
+the phone. The game autosaves in your browser.
 
 ## Publishing
 
@@ -85,7 +106,9 @@ with a content hash so browsers never mix cached old files with new ones.
   `web/main.js` composites it over an animated synthwave sunset with:
   - CRT curvature, glow, chromatic aberration, scanlines and grain;
   - flashes when Lucia's Notice rises;
-  - shakes when you pick up heat.
+  - shakes when you pick up heat;
+  - a night sky with a moon, following the game clock;
+  - red and blue sirens at the edges during a police chase.
 
   `?nogl` in the URL falls back to plain 2D. Motion effects switch off if the
   device asks for reduced motion.
@@ -94,7 +117,9 @@ with a content hash so browsers never mix cached old files with new ones.
   - district location cards;
   - job done, act titles and breaking news;
   - car reveals, a robbery, getting busted and payday;
-  - the party, the vault door and the endings.
+  - the party, the vault door and the endings;
+  - drives with the radio on the dash, chases and escapes;
+  - the heist planning board, gang raids and completed collections.
 
   Tap or press any key to skip, or turn them off with the clapperboard button.
 * Music: `web/audio.js` is a small Web Audio synth and sequencer that plays
@@ -106,11 +131,14 @@ with a content hash so browsers never mix cached old files with new ones.
   Each district or room names a mood in its content file. The music reacts:
   - heat adds drums, a siren synth and tempo;
   - Lucia's Notice brightens the pads;
+  - in your car, the radio station sets the style;
+  - a police chase switches to chase music;
   - cutscenes and events get stingers.
 
   The speaker button mutes it.
 * `web/main.js` is otherwise a small shim. It forwards input, provides the
-  canvas calls and autosaves to localStorage.
+  canvas calls and autosaves to localStorage. It also draws the phone overlay
+  and the radio's now-playing card from `hud_state()` and `phone()`.
 
 Dependencies: `serde` and `toml` for the content files. Building needs
 `rustup target add wasm32-unknown-unknown`.

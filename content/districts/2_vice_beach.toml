@@ -23,8 +23,17 @@ Ocean Drive's louder cousin. Pastel hotels, convertibles idling with the bass up
 exits = { north = { to = "club_velvet", when = ["style>=2"], fail = "MOOSE: Nah. Not tonight. Not any night, looking like that. Come back when you look like somebody.\n@dim (You need STYLE 2+: shades from the Lucky Pawn, a tattoo at Regret Ink, or a workout at the Iron Flamingo.)" }, east = "regret_ink", west = "iron_flamingo", south = "the_beach" }
 details = { "billboard" = "A giant blank billboard: FOR RENT, $500/WEEK. You could put anything up there. ANYTHING.", "skaters roller" = "A man on roller skates glides by playing a saxophone. Nobody reacts. This is normal here.", "rope velvet" = "A red velvet rope. Behind it: Club Velvet. In front of it: Moose." }
 
+[[room.notes]]
+when = ["time:night"]
+text = "@dim At night the Neon Mile is ON: every sign lit, bass from every car, the line for Club Velvet around the block."
+
+[[room.notes]]
+when = ["time:morning"]
+text = "@dim Morning on the Neon Mile: hungover. The signs are off, a street sweeper is chasing glitter, and a man in a sequin jacket is asleep on a bench."
+
 [[room]]
 id = "club_velvet"
+indoors = true
 music = "club"
 district = "vice_beach"
 name = "Club Velvet"
@@ -39,6 +48,7 @@ details = { "photos wall celebrities frame" = "Rappers, a weatherman, a guy who 
 
 [[room]]
 id = "regret_ink"
+indoors = true
 district = "vice_beach"
 name = "Regret Ink"
 short = "Ink"
@@ -51,6 +61,7 @@ details = { "sign" = "NO NAMES OF WOMEN WHO DON'T KNOW YOU EXIST. Someone has ad
 
 [[room]]
 id = "iron_flamingo"
+indoors = true
 district = "vice_beach"
 name = "The Iron Flamingo Gym"
 short = "Gym"
@@ -72,6 +83,10 @@ White sand, turquoise water, lifeguard towers painted like candy. A plane drags 
 '''
 exits = { north = "neon_mile", east = "pelican_pier" }
 details = { "sand" = "Sand. Not grass. You notice the difference. You file it away.", "banner plane" = "SINGLE? CALL 1-800-DATE-ME. You consider it. You remember the photo in your pocket. You don't.", "lifeguard tower towers" = "A lifeguard with a whistle and the confidence of a man who has never been told no." }
+
+[[room.notes]]
+when = ["time:night"]
+text = "@dim The beach at night: dark water, phosphorescent waves, couples pretending they're in a music video. Somebody is, actually, filming a music video."
 
 [[room]]
 id = "pelican_pier"
@@ -317,12 +332,25 @@ at = ["neon_mile"]
 verbs = ["race", "street race", "drag race"]
 button = "STREET RACE"
 when = ["flag:has_car", "!flag:raced_today"]
-fail = "You already raced today. The Stallion's tires need a nap. (SLEEP for a new day.)"
+fail = "You already raced today. Your tires need a nap. (SLEEP for a new day.)"
 text = [
-    "You line the Stallion up next to a guy in a lime-green Infernus knockoff. The light turns green. You win by a bumper. He pays $150 and calls you a word that means 'respect' in Vice City.",
+    "You line the Stallion up next to a guy in a lime-green kit car with a spoiler taller than he is. The light turns green. You win by a bumper. He pays $150 and calls you a word that means 'respect' in Vice City.",
     "Neon Mile drag race against a woman in a pink convertible. For a second you think it's her. It's not. You win anyway. $150.",
 ]
 effects = ["set:raced_today", "cash+150", "heat+1", "rep+2"]
+
+[[action]]
+id = "street_race_fast"
+at = ["neon_mile"]
+verbs = ["race", "street race", "drag race"]
+button = "STREET RACE"
+when = ["flag:has_car", "!flag:raced_today", "car_speed>=3"]
+priority = 1
+text = [
+    "Nobody wants to race you any more. Then a guy in a gold wrap job says he'll try. The light turns green. By the time he's in second gear, you're parked, leaning on your hood, eating a churro. $300.",
+    "Three challengers line up. You give them a head start. It doesn't help. The Neon Mile crowd chants a name. It's yours. Mostly. They're saying it wrong. $300.",
+]
+effects = ["set:raced_today", "cash+300", "heat+1", "rep+4"]
 
 [[action]]
 id = "buy_club"

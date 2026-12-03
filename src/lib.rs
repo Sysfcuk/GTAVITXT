@@ -53,6 +53,8 @@ mod wasm {
             Style::Ending => 0xFF6EC7FF,
             Style::Echo => 0xB8A6FFFF,
             Style::News => 0x6EE7FFFF,
+            Style::Phone => 0x7CE0FFFF,
+            Style::Radio => 0xFFB86BFF,
         }
     }
 
@@ -146,7 +148,9 @@ mod wasm {
     pub extern "C" fn ui_state() -> *const u8 {
         APP.with(|a| {
             let mut a = a.borrow_mut();
-            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
             let mut s = String::new();
             for e in app.game.exits() {
                 s += &format!("@{e}\n");
@@ -163,7 +167,9 @@ mod wasm {
     pub extern "C" fn take_cutscene() -> *const u8 {
         APP.with(|a| {
             let mut a = a.borrow_mut();
-            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
             match app.game.take_cutscene() {
                 Some(c) => hand_out(app, c),
                 None => std::ptr::null(),
@@ -182,10 +188,45 @@ mod wasm {
     pub extern "C" fn music() -> *const u8 {
         APP.with(|a| {
             let mut a = a.borrow_mut();
-            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
             let s = app.game.music();
             hand_out(app, s)
         })
+    }
+
+    /// The world around you: "key=value" lines (time, night, station, now
+    /// playing, unread texts, completion %).
+    #[no_mangle]
+    pub extern "C" fn hud_state() -> *const u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
+            let s = app.game.hud_state();
+            hand_out(app, s)
+        })
+    }
+
+    /// The phone: contacts, then texts and posts, newest last.
+    #[no_mangle]
+    pub extern "C" fn phone() -> *const u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
+            let s = app.game.phone_data();
+            hand_out(app, s)
+        })
+    }
+
+    /// Marks every message read (the player opened the phone).
+    #[no_mangle]
+    pub extern "C" fn phone_read() {
+        with_app(|app| app.game.mark_read())
     }
 
     /// The current game as text, for localStorage.
@@ -193,7 +234,9 @@ mod wasm {
     pub extern "C" fn save() -> *const u8 {
         APP.with(|a| {
             let mut a = a.borrow_mut();
-            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null();
+            };
             let s = app.game.save();
             hand_out(app, s)
         })
@@ -204,7 +247,9 @@ mod wasm {
     pub extern "C" fn inbox(len: usize) -> *mut u8 {
         APP.with(|a| {
             let mut a = a.borrow_mut();
-            let Some(app) = a.as_mut() else { return std::ptr::null_mut() };
+            let Some(app) = a.as_mut() else {
+                return std::ptr::null_mut();
+            };
             app.inbox = vec![0; len];
             app.inbox.as_mut_ptr()
         })
@@ -341,7 +386,9 @@ mod wasm {
         let find = |idx: usize| view.rooms.iter().find(|r| r.idx == idx);
 
         for &(ra, rb) in &view.links {
-            let (Some(r1), Some(r2)) = (find(ra), find(rb)) else { continue };
+            let (Some(r1), Some(r2)) = (find(ra), find(rb)) else {
+                continue;
+            };
             let (x1, y1) = pos(r1.x, r1.y);
             let (x2, y2) = pos(r2.x, r2.y);
             let col = if r1.visited && r2.visited { 0x2DE2E6B0 } else { 0x9A92BE50 };
@@ -422,7 +469,13 @@ mod wasm {
                         let r = (0x2D as f32 + (0xFF - 0x2D) as f32 * k) as u32;
                         let gg = (0xE2 as f32 + (0x4F as f32 - 0xE2 as f32) * k) as u32;
                         let b = (0xE6 as f32 + (0xA3 as f32 - 0xE6 as f32) * k) as u32;
-                        rect(x + i as f32 * sw + 1.0, y + 2.0, sw - 2.0, gh - 4.0, (r << 24) | (gg << 16) | (b << 8) | 0xFF);
+                        rect(
+                            x + i as f32 * sw + 1.0,
+                            y + 2.0,
+                            sw - 2.0,
+                            gh - 4.0,
+                            (r << 24) | (gg << 16) | (b << 8) | 0xFF,
+                        );
                     }
                     outline(x, y, gw, gh, 1.0, with_alpha(s.color, 0.7));
                     y += gh + ch * 0.6;
@@ -437,7 +490,13 @@ mod wasm {
                     y += ch * 1.3;
                 }
                 _ => {
-                    let extra = if s.label == "Rep" { format!("  {}", g.rank()) } else { String::new() };
+                    let extra = if s.label == "Rep" {
+                        format!("  {}", g.rank())
+                    } else if s.label == "Day" && g.has_clock() {
+                        format!("  {}{}", g.clock(), if g.is_night() { " NIGHT" } else { "" })
+                    } else {
+                        String::new()
+                    };
                     text(&format!("{}  {}{}", s.label.to_uppercase(), s.value, extra), x, y, s.color << 8 | 0xFF, true);
                     y += ch * 1.3;
                 }
@@ -488,7 +547,8 @@ mod wasm {
         let heat = g.stat("heat").clamp(0, 5) as usize;
         let room = g.room_name();
         let wanted = format!("{}{}", "*".repeat(heat), "-".repeat(5 - heat));
-        let left = format!("LUCIA {notice:>3}%  {wanted}  ${}", g.stat("cash"));
+        let clock = if g.has_clock() { format!("  {}", g.clock()) } else { String::new() };
+        let left = format!("LUCIA {notice:>3}%  {wanted}  ${}{clock}", g.stat("cash"));
         let fit = |l: &str, r: &str| {
             (l.len() + r.len() + 2 <= cols).then(|| format!("{l}{}{r}", " ".repeat(cols - l.len() - r.len())))
         };
@@ -530,7 +590,13 @@ mod wasm {
         if app.term.scroll_offset() > 0 {
             let msg = "-- more below --";
             let right_edge = l.panel.as_ref().map(|p| p.x).unwrap_or(w);
-            text(msg, right_edge - l.text_x - msg.len() as f32 * cw, l.text_top + (l.body_rows as f32 - 1.0) * ch, 0x2DE2E6FF, true);
+            text(
+                msg,
+                right_edge - l.text_x - msg.len() as f32 * cw,
+                l.text_top + (l.body_rows as f32 - 1.0) * ch,
+                0x2DE2E6FF,
+                true,
+            );
         }
 
         // ---- input line

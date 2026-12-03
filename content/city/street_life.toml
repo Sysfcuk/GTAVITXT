@@ -1,0 +1,242 @@
+# STREET LIFE: Vice City does things whether you're watching or not. These
+# are chance events (see [[event]] in CONTENT.md). Some are just color; some
+# are encounters you can get involved in, or walk away from. Who you are
+# (your rank) and when it is (day or night) decide what happens.
+
+# ---------------------------------------------------------------- color
+
+[[event]]
+id = "florida_man"
+chance = 7
+text = [
+    "@dim A man rides past on a lawnmower, towing a canoe, holding a margarita. He nods at you. Respect between equals.",
+    "@dim A shirtless guy is trying to sell a live crab to a parking meter. The negotiation is going badly for both of them.",
+    "@dim Somebody's grandma rollerblades by with a boombox on her shoulder, blasting WAVE 88.6. She is the coolest person you've ever seen.",
+    "@dim A pickup truck drives past with a hot tub in the bed. The hot tub is occupied. Everybody waves.",
+    "@dim An iguana falls out of a palm tree, lands on a man's head, and both of them just accept it.",
+]
+
+[[event]]
+id = "night_city"
+when = ["time:night"]
+chance = 8
+text = [
+    "@dim The neon buzzes on, block by block, pink and blue, like the city's putting its makeup on.",
+    "@dim A convertible full of people in sequins rolls past, singing badly and beautifully. It's that kind of night.",
+    "@dim Somewhere a saxophone is playing. Somewhere in Vice City, there is always a saxophone playing.",
+    "@dim Heat lightning over the ocean. Thunder that never comes. The whole sky flickers like a bad fluorescent bulb.",
+]
+
+[[event]]
+id = "day_city"
+when = ["time:day"]
+chance = 6
+text = [
+    "@dim The sun is doing that thing where it's personally angry at you. Tourists retreat into the shade like lizards.",
+    "@dim A man in a full suit walks by, sweating through all of it, telling his phone he's 'about to close.'",
+    "@dim An ice cream truck plays its song at half speed, which makes it sound haunted. Kids follow it anyway.",
+]
+
+# ---------------------------------------------------------------- the city knows you
+
+[[event]]
+id = "rank_nobody"
+when = ["rep<15"]
+chance = 6
+text = [
+    "@dim A tourist asks you to take their photo. They don't ask your name. Nobody ever asks your name. Yet.",
+    "@dim A guy bumps into you, doesn't apologize, and keeps walking. In Vice City, you are currently furniture.",
+]
+
+[[event]]
+id = "rank_hustler"
+when = ["rep>=45", "rep<100"]
+chance = 8
+text = [
+    "@dim Two kids on BMX bikes slow down. 'Yo, that's the banana guy!' They're gone before you can explain that you've moved on from bananas.",
+    "@dim A street vendor gives you a look. Not fear, not respect. Something in between. Interest.",
+]
+
+[[event]]
+id = "rank_boss"
+when = ["rep>=100", "rep<155"]
+chance = 9
+text = [
+    "@dim A bodega owner stops sweeping and nods at you. Carefully. People in this neighborhood know your name now.",
+    "@dim Two guys arguing in the street see you, stop arguing, and walk away in opposite directions. You have that effect now.",
+]
+
+[[event]]
+id = "rank_kingpin"
+when = ["rep>=155"]
+chance = 10
+text = [
+    "@dim Traffic stops for you. Not because of a light. It just stops.",
+    "@dim A mural of you has appeared on the side of a building. It's not a good likeness. It's a little too handsome. You'll allow it.",
+    "@dim A busker switches songs mid-verse when you walk past. Now he's playing something about a man who came from nothing. You tip him a hundred.",
+]
+
+[[event]]
+id = "marty_free_dog"
+at = ["gas_station"]
+when = ["rep>=100", "!item:hot_dog"]
+once = true
+text = "MARTY: H-hey. Hey! On the house. A hot dog. It's from this morning, but... this morning of this year. Please don't rob me again."
+effects = ["give:hot_dog"]
+
+# ---------------------------------------------------------------- encounters
+
+[[event]]
+id = "mugging"
+at = ["district:flamingo_heights", "district:vice_beach", "district:port_gator"]
+when = ["time:night"]
+chance = 14
+text = "A tourist in socks and sandals is being mugged by a guy in a rubber alligator mask, right in front of you. The tourist is holding up his fanny pack like a sacrifice."
+ignore = "You walk away. Behind you: 'HEY! MY FANNY PACK! MY FANNY!' You've made peace with it."
+
+[[event.options]]
+label = "Help the tourist"
+verbs = ["help tourist", "help", "save tourist", "stop mugger", "fight mugger"]
+text = "You tap the mugger on the shoulder. He turns. You both look at each other. He takes off the alligator mask, says 'oh, it's you,' and runs. The tourist gives you $20 and a hug that lasts too long."
+effects = ["cash+20", "rep+3"]
+
+[[event.options]]
+label = "Rob the mugger"
+verbs = ["rob mugger", "rob", "mug mugger", "mug"]
+text = "You wait until he's done, then mug the mugger. He hands it over, exhausted. 'Man,' he says, 'this economy.' You give the tourist back his passport. You keep the rest."
+effects = ["cash+60", "heat+1", "rep+2"]
+
+[[event.options]]
+label = "Film it for Vibez"
+verbs = ["film", "film it", "record", "post"]
+text = "You film the whole thing, add a synthwave track and a slow-mo zoom on the alligator mask. It goes viral in an hour."
+effects = ["post:@you|Only in Vice City (sound on) #FloridaMan #AlligatorMan", "post:@ViceScanner|Alligator-mask mugger video hits 2M views; tourist 'just wants his fanny pack back'"]
+
+[[event]]
+id = "selfie"
+when = ["rep>=100"]
+chance = 10
+text = "Someone stops dead in front of you. 'Oh my God. It's YOU. From the news! Can I get a selfie?' Three more people are already getting their phones out."
+ignore = "You keep walking, sunglasses on. They post a blurry photo of you walking away anyway. It gets more likes than anything you've ever posted."
+
+[[event.options]]
+label = "Take the selfie"
+verbs = ["take selfie", "selfie", "pose", "smile"]
+text = "You give them your best smolder. They post it immediately. You check: it's tagged near three of Lucia's fan accounts. That's called strategy."
+effects = ["notice+1", "post:@ViceCityGirlie|just met THE guy from the news?? he smells like money and cologne and a little bit of swamp"]
+
+[[event.options]]
+label = "Sign an autograph"
+verbs = ["sign autograph", "sign", "autograph"]
+text = "You sign a napkin. You sign a forearm. You sign a baby's bib, which the father insists on. Your signature has gotten very confident."
+effects = ["rep+1"]
+
+[[event]]
+id = "swamp_kings_toll"
+at = ["district:port_gator", "district:palmetto_glades", "district:bankers_row"]
+when = ["flag:act2", "time:night"]
+chance = 10
+text = "Three Swamp Kings in matching camo vests step out and block your way. The biggest one is holding a tire iron and a smoothie.\nSWAMP KING: Toll road, rookie. Fifty bucks or you swim home."
+ignore = "You turn around and leave. They laugh. One of them throws his smoothie at you. Misses. Big swing, though."
+
+[[event.options]]
+label = "Pay the toll ($50)"
+verbs = ["pay toll", "pay", "pay them"]
+when = ["cash>=50"]
+text = "You pay. The big one tips his camo hat. 'Pleasure doing business.' You file his face away for later."
+effects = ["cash-50"]
+
+[[event.options]]
+label = "Throw hands"
+verbs = ["throw hands", "fight", "punch", "fight them"]
+when = ["crew_size>=2"]
+text = "You crack your knuckles. Behind you, your crew steps out of the shadows. The Swamp Kings do the math and leave, very fast, very politely. One of them says 'sir.'"
+effects = ["rep+4", "heat+1"]
+
+[[event.options]]
+label = "Throw hands"
+verbs = ["throw hands", "fight", "punch", "fight them"]
+when = ["crew_size<2"]
+text = "You throw hands. They throw more hands. There are three of them and they're very good at hands. You wake up in a hedge, forty dollars lighter. Get a crew."
+effects = ["cash-40", "rep-1"]
+
+[[event]]
+id = "armored_truck"
+at = ["row_plaza", "savings_loan"]
+when = ["flag:act2", "time:day"]
+chance = 12
+text = "An armored truck is parked outside the bank with its back door wide open. The guard is at the ATM, arguing with it. The bags in the back say $ on them, like in a cartoon."
+ignore = "You walk past. The guard comes back, sees the open door, and visibly ages ten years."
+
+[[event.options]]
+label = "Grab a money bag"
+verbs = ["grab bag", "grab money", "steal bag", "take bag", "rob truck"]
+text = "You walk up, take a bag, and walk away at a normal pace. Nobody stops you. In Banker's Row, a man walking fast with a bag of money is called 'Tuesday.'"
+effects = ["cash+250", "heat+2", "rep+3", "cutscene:robbery"]
+
+[[event.options]]
+label = "Close the door for him"
+verbs = ["close door", "close", "tell guard", "warn guard"]
+text = "You close the truck door. The guard sees, and mouths 'thank you' with real emotion. For a moment you are a good person. It feels strange. Like a sweater in July."
+effects = ["rep-1"]
+
+[[event]]
+id = "stranded"
+at = ["glades_hwy", "dock_road", "causeway"]
+when = ["flag:has_car", "time:day"]
+chance = 10
+text = "A woman with a flat tire is waving down cars. Her trunk's full of designer luggage. She's on the phone saying 'I'm literally in the middle of NOWHERE.'"
+ignore = "You drive past. She yells something about Yelp."
+
+[[event.options]]
+label = "Change her tire"
+verbs = ["change tire", "help her", "help"]
+text = "You change the tire. She hands you $50 and her business card: she's a talent agent. 'You've got a face,' she says. You decide that's a compliment."
+effects = ["cash+50", "rep+1"]
+
+[[event.options]]
+label = "Steal her luggage"
+verbs = ["steal luggage", "rob her", "steal", "take luggage"]
+text = "You help her with the tire. Then you help yourself to a suitcase. Inside: forty linen shirts and a single, enormous emerald. You keep the emerald. You fence it for $200."
+effects = ["cash+200", "heat+1", "rep+1"]
+
+# ---------------------------------------------------------------- traces of her
+
+[[event]]
+id = "lucia_sighting"
+at = ["district:vice_beach", "district:flamingo_heights"]
+when = ["flag:act2"]
+once = true
+chance = 20
+text = '''
+A pink convertible pulls up next to you at the light. Hoop earrings. Sunglasses. A tattoo on the wrist on the steering wheel. A big guy in the passenger seat, reading a map upside down.
+@lucia It's her. It's actually her.
+'''
+ignore = "The light turns green. The convertible is gone. You stand there for a long time, which a nearby pigeon finds very relatable."
+
+[[event.options]]
+label = "Wave"
+verbs = ["wave", "say hi", "hi", "hello", "smile"]
+text = "You wave. She looks at you over her sunglasses for exactly one second. Then she does a tiny two-finger salute. Then the light turns green and she's gone.\n@lucia She saluted you. SHE SALUTED YOU."
+effects = ["notice+3", "fx:love"]
+
+[[event.options]]
+label = "Follow the car"
+verbs = ["follow car", "follow", "chase", "follow her"]
+text = "You follow. Three blocks. Four. She takes a turn you didn't see coming, then another, then she's just... gone. A pro. On a wall where she turned, fresh pink spray paint: a lipstick heart. Then, your phone buzzes.\n@dim She knew you were there the whole time."
+effects = ["notice+2", "heat+1", "post:@pinkneon|someone tried to tail me today. cute. #amateurhour"]
+
+[[event]]
+id = "jason_sighting"
+at = ["district:port_gator", "district:bankers_row"]
+when = ["done:velvet_rope"]
+once = true
+chance = 20
+text = "A big guy in a tank top is loading duffel bags into a pink car, very fast and very calmly. He sees you watching. He doesn't stop. He just shakes his head, slowly: don't.\n@dim Jason. Her 'cousin.' Up close he looks like he could fold you like a lawn chair."
+ignore = "You walk away. You're not scared. You're strategic. (You're scared.)"
+
+[[event.options]]
+label = "Introduce yourself"
+verbs = ["introduce", "talk", "say hi", "hi", "hello"]
+text = "You walk up and say your name. He nods. He closes the trunk.\nJASON: Cool. Don't.\n@dim He drives off. You're not sure what he meant. You're pretty sure he meant everything."
+effects = ["rep+1"]

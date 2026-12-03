@@ -30,6 +30,13 @@ content/
   story/act3.toml              Act III missions, the finale choice
   story/endings.toml           every ending
   side/*.toml                  eccentric strangers and their side stories, one per file
+  city/police.toml             cops, chases, getting busted, Spray & Pray
+  city/street_life.toml        random street events and encounters
+  city/raids.toml              gangs raiding the businesses you own
+  radio/stations.toml          the car radio: stations, hosts, songs, ads
+  phone/contacts.toml          who you can call, story texts, the Vibez feed
+  collect/cars.toml            collectible cars (they set your car speed)
+  collect/vi_tags.toml         24 hidden VI tags
 ```
 
 This layout is a convention, not a rule. Organize however you like.
@@ -52,6 +59,10 @@ Most things take `when = [...]` (conditions, all must hold) and
 | `mission:m=2` | Mission `m` is on step 2. Also `>=`, `<=`, `>`, `<`, `!=`. |
 | `cash>=100`, `heat<3`, `notice>=80` | Compare a stat |
 | `owned>=2`, `crew_size>=1`, `turns>10` | Built-in counters |
+| `hour>=20` | The clock's hour (0-23) |
+| `tags>=12` | How many secrets of a collection you've found |
+| `time:night` | Also `day` (6:00-20:00), `morning`, `afternoon`, `evening` |
+| `found:tag_alley` | You've found a secret |
 | `chance:30` | 30% random |
 
 ### Effects
@@ -59,6 +70,7 @@ Most things take `when = [...]` (conditions, all must hold) and
 | Effect | Meaning |
 |---|---|
 | `cash+50`, `heat-1`, `notice=100` | Change a stat (clamped to its min and max) |
+| `cash*70` | Scale a stat to 70% (getting busted) |
 | `set:x`, `unset:x` | Flags |
 | `give:item`, `take:item`, `remove:item`, `place:item@room` | Items |
 | `goto:room` | Teleport (busted, cutscenes, taxis) |
@@ -68,6 +80,12 @@ Most things take `when = [...]` (conditions, all must hold) and
 | `cutscene:kind\|arg\|arg` | Play a browser cutscene (kinds below) |
 | `choice:id`, `end:id` | Open a multiple-choice moment / end the game |
 | `fx:flash`, `fx:shake`, `fx:love` | Screen effects |
+| `clock:9` | Skip ahead to the next 9:00 (sleeping, a night in a cell) |
+| `text:rosa\|Hi mijo` | A text from a contact |
+| `post:@ViceScanner\|Gator on I-95` | A post on the Vibez feed |
+| `find:secret` | Find a collectible (see Collections) |
+| `disown:business` | Lose a business |
+| `radio:wave`, `radio:off` | Tune the car radio |
 
 ## Text markup
 
@@ -81,7 +99,9 @@ Wherever there is text (descriptions, dialogue, endings):
 - `@dim`, `@good`, `@warn`, `@lucia`, `@title`, `@news` or `@ending` at the
   start of a line styles that line.
 - A line starting with two spaces is kept exactly as written (lists, poems).
-- `{cash}`, `{notice}`, `{rank}`, `{owned}`, `{crew_size}` insert live values.
+- `{cash}`, `{notice}` (any stat), `{rank}`, `{owned}`, `{crew_size}`,
+  `{time}`, `{completion}` and `{objective}` (the current job's next step)
+  insert live values.
 - A text can be an array of strings: one is picked at random each time.
 
 ## Things you can define
@@ -129,6 +149,11 @@ items = ["banana"]
 details = { "billboard sign" = "Text for EXAMINE BILLBOARD (or SIGN)." }
 first_enter = ["notice+1"]     # effects on the first visit
 on_enter = []                  # effects on every visit
+indoors = true                 # street events don't happen in here
+
+[[room.notes]]                 # extra lines LOOK adds while `when` holds
+when = ["time:night"]
+text = "@dim At night the Mile turns pink. Everything hums."
 ```
 
 Directions are north, south, east, west, up, down, in and out. Travel between
@@ -229,6 +254,10 @@ reward = "+$50  +10 REP"       # shown on the JOB DONE screen
 on_complete = ["cash+50", "start:corner_caper"]
 ```
 
+- `repeatable = true`: the job resets when done, so it can come up again
+  (business raids). It doesn't count toward completion.
+- `alternative_to = "big_score"`: another way to do the same job. Finishing
+  either counts as one job for completion.
 - `start:m` begins a mission at step 1.
 - `advance:m` moves it to the next step. Past the last step, the mission
   completes and its `on_complete` effects run.
@@ -244,7 +273,9 @@ effects = ["advance:wheels"]
 once = true                     # default; false = fire every time `when` holds
 ```
 
-Triggers are checked after every command. Prefer triggers to putting
+Triggers are checked after every command. With `tick = true`, a trigger is
+only checked after moves that pass time, so counters like `pursuit+1` don't
+tick on JOURNAL or HELP. Prefer triggers to putting
 `advance:` in an action, because they handle any order. For example, a player
 might steal the car before Rosa asked them to.
 
@@ -272,6 +303,157 @@ text = "..."
 
 Endings found are remembered across games, and ENDINGS lists them.
 
+## The living city
+
+### The clock
+
+```toml
+[game]
+start_hour = 21        # you arrive on the 9pm bus
+minutes_per_turn = 10  # every move; JOURNAL, HELP and other menus are free
+drive_minutes = 30
+new_day = ["day+1"]    # effects at midnight
+event_gap = 3          # at least 3 moves between random events
+```
+
+The status bar and LOOK show the time. Night is 20:00 to 6:00. Use
+`time:night` conditions, room `notes` and `[[soundtrack]]` rules to make it
+matter. The browser darkens the sky at night.
+
+### Events and encounters
+
+Random things that happen as you walk around:
+
+```toml
+[[event]]
+id = "mugging"
+at = ["district:vice_beach"]   # rooms or districts; empty = anywhere outdoors
+when = ["time:night"]
+chance = 14                    # % per eligible move
+on = "enter"                   # "enter" (walking in) or "tick" (any move that passes time)
+once = false
+text = "A tourist is being mugged by a guy in an alligator mask."
+effects = []
+ignore = "You walk away. Behind you: 'MY FANNY PACK!'"   # if you leave
+ignore_effects = []
+
+[[event.options]]              # with options, it's an encounter
+label = "Help the tourist"     # shown as a button while you're here
+verbs = ["help", "stop mugger"]
+when = []
+text = "..."
+effects = ["cash+20", "rep+3"]
+```
+
+- Rooms with `indoors = true` only get events that name them in `at`.
+- An event with no options just happens. With options, it waits for you:
+  pick one, or walk away to get the `ignore` text.
+- Tick events can't have options. Use them for texts, Vibez posts and raids.
+- Events don't happen in scripted tests (`Engine::quiet`), so story routes
+  stay deterministic.
+
+### The police
+
+`content/city/police.toml` is plain content built on these pieces:
+- events that spot you, by heat level, and set the `pursuit` flag;
+- a `cops` NPC that follows you (`moves = [{ room = "here", ... }]`);
+- tick triggers that count your moves and bust you on the fourth;
+- escape actions: FLOOR IT (depends on `car_speed`), RUN, HIDE, BRIBE and
+  GIVE UP;
+- a `[[soundtrack]]` rule that plays `chase` music while you're pursued.
+
+### Radio
+
+```toml
+[[station]]
+id = "wave"
+name = "WAVE 88.6"
+tag = "Synthwave, all night long"
+host = "Midnight Ricky"
+music = "wave"                 # the mood that plays while you listen
+words = ["wave", "synthwave"]  # for TUNE TO WAVE
+songs = ["Laser Lagoon - 'Pastel Hearts'"]
+ads = true                     # this station plays [[ad]]s
+
+[[station.lines]]              # chatter; with `when`, a reaction to what you did
+when = ["flag:robbed_gas"]
+text = "MIDNIGHT RICKY: Somebody held up the Gas 'n' Gulp with a BANANA."
+
+[[ad]]
+id = "ad_spray"
+when = []
+text = "AD: Feeling hot? SPRAY & PRAY. New color, new you."
+```
+
+Every DRIVE plays a segment of the station you're tuned to:
+- first, a reaction line you haven't heard yet;
+- otherwise an ad, chatter or a song.
+
+You're "in your car" on a district's main street once `[game] travel_when`
+holds. There, RADIO, CHANGE STATION, TUNE TO x and RADIO OFF work.
+
+### The phone
+
+```toml
+[[contact]]
+id = "rosa"
+name = "Abuela Rosa"
+words = ["rosa", "abuela"]     # for CALL ROSA
+when = ["visited:pawn_shop"]   # in your contacts from then on
+voicemail = "..."              # when no call's `when` holds
+
+[[contact.calls]]              # first match is said, like npc.talk
+when = ["heat>=3"]
+text = "ABUELA ROSA: Why do I hear sirens?"
+effects = []
+```
+
+- A contact with no `when` appears only once they've texted you.
+- Texts (`text:rosa|...`) and Vibez posts (`post:@who|...`) show in the
+  story and in the phone overlay. PHONE, TEXTS, FEED and CALL x work as
+  typed commands too.
+
+### Collections and secrets
+
+```toml
+[[collection]]
+id = "tags"                    # also a number: `tags>=12`
+name = "VI Tags"
+hint = "Somebody's been spray-painting VI all over Vice City."
+reward = "+$1000"              # shown when you find the last one
+on_complete = ["cash+1000"]
+
+[[secret]]
+id = "tag_alley"
+collection = "tags"
+room = "back_alley"            # SEARCH here finds it
+when = ["time:night"]          # optional
+name = "Back Alley"
+text = "Behind the dumpster: a perfect stenciled VI."
+effects = []
+```
+
+- A secret with a `room` is found by SEARCH there.
+- One without a room is found by a `find:` effect. Cars work this way: the
+  steal action does `find:car_stallion`.
+
+### Soundtrack rules
+
+```toml
+[[soundtrack]]                 # first match beats the car radio and the room
+when = ["flag:pursuit"]
+music = "chase"
+```
+
+### Completion
+
+COMPLETION, and the ending screen, show a percentage. It averages:
+- story jobs and side stories (not `repeatable` ones);
+- every collection;
+- businesses, crew and places explored.
+
+Add content, and it counts.
+
 ## Cutscenes
 
 `cutscene:kind|arg|...` effects are drawn by `web/cutscenes.js`. The engine
@@ -298,6 +480,11 @@ queues some itself:
 | `style` | name, bonus text |
 | `deal` | business, income |
 | `ending` | title, subtitle, verdict, art |
+| `drive` | district, station, now playing (queued by DRIVE) |
+| `chase`, `escape`, `tag` | none |
+| `heist` | approach, job |
+| `raid` | business, `SAVED` or `LOST` |
+| `collect` | collection, reward (queued when a collection completes) |
 
 To add a new kind:
 1. Add a scene to `SCENES` in `web/cutscenes.js`.
@@ -330,8 +517,17 @@ music = "club"
 | `party` | Four-on-the-floor |
 | `tension` | Heartbeat |
 | `ending` | Warm, slow |
+| `wave` | Radio: bright synthwave |
+| `freestyle` | Radio: latin freestyle, clap-heavy |
+| `rock` | Radio: power chords, 132 bpm |
+| `talk` | Radio: a quiet talk-show bed |
+| `chase` | 148 bpm, alarm-red: the police are on you |
 
-A choice always plays `tension`, and a finished game plays `ending`.
+Priority:
+1. A choice plays `tension`, and a finished game plays `ending`.
+2. Then `[[soundtrack]]` rules (a police chase).
+3. Then, in your car, the radio station.
+4. Then the room's mood, then its district's.
 
 The music reacts on its own:
 - Heat 2+ doubles the hi-hats, 3+ adds a distant siren synth, and 4+ pushes

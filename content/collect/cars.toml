@@ -1,0 +1,139 @@
+# CARS: Vice City's finest, available to anyone with nerve. Each one is a
+# secret in the "cars" collection (found with `find:`), and the fastest one
+# you have sets car_speed, which matters in chases (FLOOR IT) and street races.
+
+[[collection]]
+id = "cars"
+name = "Cars"
+hint = "Six rides worth stealing are parked around Vice City. Some only come out at night. Faster cars outrun cops and win races."
+reward = "SUNSHINE AUTOS WANTS YOUR COLLECTION FOR THE SHOWROOM. +$500  +10 REP"
+on_complete = ["cash+500", "rep+10", "news:Local car enthusiast's collection 'suspiciously complete', say police"]
+
+[[secret]]
+id = "car_stallion"
+collection = "cars"
+name = "'86 Stallion"
+text = "@dim Speed: 1/4. It's not fast. It's yours. That's different."
+
+[[secret]]
+id = "car_frosty"
+collection = "cars"
+name = "Mister Frosty ice cream truck"
+text = "@dim Speed: 1/4. Plays 'Pop Goes the Weasel' at all times, including in chases. Especially in chases."
+
+[[secret]]
+id = "car_swamp_hog"
+collection = "cars"
+name = "Swamp Hog pickup"
+text = "@dim Speed: 2/4. Lifted, mud-caked, and somehow the most reliable thing in your life."
+
+[[secret]]
+id = "car_brougham"
+collection = "cars"
+name = "Brougham Royale"
+text = "@dim Speed: 2/4. Smells like leather and insider trading."
+
+[[secret]]
+id = "car_palmera"
+collection = "cars"
+name = "Palmera GT convertible"
+text = "@dim Speed: 3/4. A white '84 convertible, sharp as a switchblade. Cops see it in their mirrors and give up early."
+
+[[secret]]
+id = "car_kingfisher"
+collection = "cars"
+name = "Kingfisher V12"
+text = "@dim Speed: 4/4. Hand-built, twelve cylinders, one previous owner who will never stop being angry about this."
+
+# Your fastest car sets your speed.
+[[trigger]]
+id = "speed_1"
+when = ["car_speed<1", "cars>=1"]
+effects = ["car_speed=1"]
+
+[[trigger]]
+id = "speed_2"
+when = ["car_speed<2", "found:car_swamp_hog"]
+text = "@good You've got something with some muscle now. Chases just got easier."
+effects = ["car_speed=2"]
+
+[[trigger]]
+id = "speed_2b"
+when = ["car_speed<2", "found:car_brougham"]
+text = "@good You've got something with some muscle now. Chases just got easier."
+effects = ["car_speed=2"]
+
+[[trigger]]
+id = "speed_3"
+when = ["car_speed<3", "found:car_palmera"]
+text = "@good The Palmera GT. Cops can't catch it, and the Neon Mile racers know it."
+effects = ["car_speed=3"]
+
+[[trigger]]
+id = "speed_4"
+when = ["car_speed<4", "found:car_kingfisher"]
+text = "@good The Kingfisher V12. Nothing in Leonida catches you now."
+effects = ["car_speed=4"]
+
+# ---------------------------------------------------------------- where they are
+
+[[action]]
+id = "steal_frosty"
+at = ["dock_road"]
+verbs = ["steal truck", "steal ice cream truck", "take truck", "steal frosty", "steal ice cream"]
+button = "STEAL THE ICE CREAM TRUCK"
+when = ["flag:has_car", "!found:car_frosty"]
+text = "The Mister Frosty truck is parked by a crane, driver nowhere in sight, engine running, jingle playing. You hop in. The freezer is full of rocket pops and, under them, something wrapped in plastic you decide not to think about."
+effects = ["find:car_frosty", "heat+1", "cutscene:car|MISTER FROSTY|the jingle never stops"]
+
+[[action]]
+id = "steal_swamp_hog"
+at = ["glades_hwy"]
+verbs = ["steal pickup", "steal truck", "steal hog", "steal swamp hog", "take pickup", "take truck"]
+button = "STEAL THE SWAMP HOG"
+when = ["flag:has_car", "!found:car_swamp_hog"]
+text = "A lifted pickup with SWAMP HOG airbrushed on the tailgate sits outside the bait shop. The keys are in the visor. Of course they are. It's the Glades. Out here, stealing a truck is basically borrowing."
+effects = ["find:car_swamp_hog", "heat+1", "cutscene:car|THE SWAMP HOG|lifted, muddy, loyal"]
+
+[[action]]
+id = "steal_brougham"
+at = ["pratt_tower"]
+verbs = ["steal sedan", "steal brougham", "steal car", "take car", "valet", "tip valet"]
+button = "TIP THE VALET ($20)"
+when = ["flag:act2", "!found:car_brougham", "cash>=20"]
+text = "You hand the valet a twenty and say 'the Brougham.' He doesn't check a ticket. He just brings it. Somewhere upstairs, an executive is about to have a very confusing afternoon."
+effects = ["cash-20", "find:car_brougham", "heat+1", "cutscene:car|BROUGHAM ROYALE|leather, walnut, plausible deniability"]
+
+[[action]]
+id = "steal_palmera"
+at = ["neon_mile"]
+verbs = ["steal convertible", "steal palmera", "steal gt", "take convertible", "steal white car"]
+button = "STEAL THE PALMERA GT"
+when = ["flag:has_car", "time:night", "!found:car_palmera"]
+text = "At night, a white Palmera GT idles outside the club, top down, owner inside doing something regrettable. You slide over the door without opening it, like in a movie. Nobody has ever pulled that off. You pull it off."
+effects = ["find:car_palmera", "heat+2", "rep+2", "cutscene:car|PALMERA GT|white, '84, sharp as a switchblade"]
+
+[[action]]
+id = "palmera_daytime"
+at = ["neon_mile"]
+verbs = ["steal convertible", "steal palmera", "steal gt", "take convertible"]
+when = ["!found:car_palmera"]
+priority = -1
+text = "No sign of it. People say a white Palmera GT parks outside Club Velvet, but only after dark."
+
+[[action]]
+id = "steal_kingfisher"
+at = ["mansion_gate"]
+verbs = ["steal kingfisher", "steal supercar", "steal car", "take kingfisher", "valet"]
+button = "STEAL THE KINGFISHER V12"
+when = ["flag:has_car", "!found:car_kingfisher", "rep>=100"]
+text = "The valet sees you coming and, because of who you are now, just hands you a key. 'The Kingfisher, sir?' You did not ask for the Kingfisher. You're taking the Kingfisher."
+effects = ["find:car_kingfisher", "heat+2", "rep+3", "cutscene:car|KINGFISHER V12|twelve cylinders of bad intentions"]
+
+[[action]]
+id = "kingfisher_nobody"
+at = ["mansion_gate"]
+verbs = ["steal kingfisher", "steal supercar", "steal car", "take kingfisher", "valet"]
+when = ["!found:car_kingfisher"]
+priority = -1
+text = "A silver Kingfisher V12 sits by the valet stand. The valet looks at you, then at the car, then back at you, and very slightly shakes his head. You're not somebody enough. Yet. (Boss rank or better.)"

@@ -8,6 +8,12 @@ meter = "notice"
 travel_when = ["flag:has_car"]
 travel_fail = "You don't have wheels. In Vice City, a man without a car is a pedestrian, and pedestrians are speed bumps. Abuela Rosa at the Lucky Pawn can help with that."
 start = ["give:photo", "give:notebook", "cutscene:intro", "start:wheels"]
+# The clock: you arrive on the 9pm bus. Every move takes 10 minutes, a drive 30.
+start_hour = 21
+minutes_per_turn = 10
+drive_minutes = 30
+new_day = ["day+1"]
+event_gap = 3
 intro = '''
 @title GRAND THEFT SIMP VI
 @dim A parody. Not affiliated with anyone who makes actual video games.
@@ -27,16 +33,21 @@ help = '''
   LOOK / EXAMINE thing      look around / look closer
   NORTH, SOUTH, EAST, WEST  walk (also IN, OUT, UP, DOWN)
   DRIVE TO place            drive to another district (needs a car)
+  RADIO / CHANGE STATION    the car radio (on a main street, in your car)
   TALK TO person            people give jobs, hints and gossip
   TAKE / DROP thing         pick things up
   INVENTORY (I)             what you're carrying
   JOURNAL (J)               current jobs and objectives
   STATS                     cash, rep, heat, crew, empire
+  PHONE / CALL person       contacts; also TEXTS and FEED (or tap the phone)
+  SEARCH                    hunt for hidden VI tags (there are 24)
+  COMPLETION                everything left to do, and your 100%
   SLEEP                     at your motel: new day, heat gone, businesses pay out
   WAIT                      wait. (Please don't.)
   ENDINGS / RESTART
 
-@dim Heat: five stars and you're busted. Lay low by sleeping, or bribe the right cop.
+@dim Heat: from two stars up, cops can spot you. Lose them (FLOOR IT, RUN, HIDE, BRIBE) or get busted.
+@dim Lay low by sleeping, bribing the right cop, or a fresh coat of paint at Spray & Pray.
 @dim Lucia's Notice: the pink bar. Big crimes make the news. The news is how she'll hear about you.
 '''
 unknown = [
@@ -95,6 +106,21 @@ announce = true
 [[stat]]
 id = "waits"
 label = "Waits"
+
+# How fast your best car is (see content/collect/cars.toml). Chases and races care.
+[[stat]]
+id = "car_speed"
+label = "Car speed"
+
+# Moves since the cops spotted you (see content/city/police.toml).
+[[stat]]
+id = "pursuit"
+label = "Pursuit"
+
+# Replies to Lucia's posts today (see content/phone/).
+[[stat]]
+id = "replies"
+label = "Replies"
 
 # ---------------------------------------------------------------- ranks (by rep)
 
@@ -167,21 +193,11 @@ text = [
 [[action]]
 id = "call_lucia"
 verbs = ["call lucia", "text lucia", "dm lucia", "phone lucia", "message lucia"]
+when = ["!flag:lucia_number"]
 text = [
     "You don't have her number. You have a photo of her from a newspaper. You are aware this is a problem.",
     "You draft a DM to a fan account that might be run by her cousin's friend. You delete it. You draft it again.",
 ]
-
-# Getting busted: five stars and the cops find you, wherever you are.
-[[trigger]]
-id = "busted"
-once = false
-when = ["heat>=5"]
-text = '''
-@warn WEE-OOO WEE-OOO.
-Five stars. The entire Vice City police department arrives at once, including a guy on a Segway. You are tackled, processed, fined, and dropped back at your motel with a pamphlet titled "So You've Been Busted."
-'''
-effects = ["cash-100", "heat=0", "rep-5", "cutscene:busted", "goto:motel_room"]
 
 # Waiting too long is its own ending.
 [[trigger]]

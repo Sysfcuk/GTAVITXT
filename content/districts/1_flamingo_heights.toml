@@ -12,6 +12,7 @@ music = "motel"
 
 [[room]]
 id = "motel_room"
+indoors = true
 district = "flamingo_heights"
 name = "Room 6, Pink Flamingo Motel"
 short = "Motel"
@@ -25,6 +26,18 @@ Taped above the bed: the newspaper photo of Lucia. You have arranged three tea l
 '''
 exits = { south = "motel_lot" }
 details = { "bed mattress" = "It sags in the middle like it's disappointed in you. You can SLEEP here: new day, heat gone, businesses pay out.", "painting flamingo" = "A flamingo on one leg. It looks like it's waiting for something too.", "shrine tea lights candles" = "Three tea lights, one photo, zero shame. You could BUILD a proper shrine, if you had the decor.", "ac air conditioner" = "It rattles in Morse code. You're pretty sure it's spelling HELP." }
+
+[[room.notes]]
+when = ["time:night"]
+text = "@dim Through the blinds, the VACANCY sign paints the room pink, then dark, then pink. Lucia's photo blinks with it."
+
+[[room.notes]]
+when = ["time:morning"]
+text = "@dim Morning light. A gecko on the ceiling is watching you with what feels like pity."
+
+[[room.notes]]
+when = ["rep>=100"]
+text = "The shrine has grown. Fairy lights now. A second photo. A small framed newspaper headline about you, placed next to her. Like you're in the same story. You are, almost."
 
 [[room]]
 id = "motel_lot"
@@ -64,8 +77,21 @@ The main drag of Flamingo Heights: palm trees, payday loans and a man selling ma
 '''
 exits = { north = "pawn_shop", south = "gas_station", east = "laundromat", west = "motel_lot" }
 
+[[room.notes]]
+when = ["time:night"]
+text = "@dim After dark the Avenue turns pink and blue. Someone's car alarm is singing to itself."
+
+[[room.notes]]
+when = ["rep>=45", "rep<155"]
+text = "@dim People on the Avenue know your face now. A guy at the bus stop turns his music down when you walk by."
+
+[[room.notes]]
+when = ["rep>=155"]
+text = "@dim Somebody has spray-painted a crown on the bus stop. Under it, your initials. Your neighborhood is proud of you, in its way."
+
 [[room]]
 id = "pawn_shop"
+indoors = true
 district = "flamingo_heights"
 name = "The Lucky Pawn"
 short = "Pawn"
@@ -86,11 +112,12 @@ map = [2, 2]
 desc = '''
 A gas station convenience store at its most convenient: hot dogs rotating since the Clinton administration, lottery tickets, energy drinks the size of fire extinguishers. A rack by the register sells slim jims. Behind the counter, a sign: ALSO THE OTHER KIND OF SLIM JIM. ASK.
 '''
-exits = { north = "flamingo_ave" }
+exits = { north = "flamingo_ave", east = "spray_shop" }
 details = { "hot dogs hotdogs roller" = "They've been rolling so long they've achieved enlightenment.", "slim jim jims rack" = "Meat sticks on the rack. And, per the sign, 'the other kind' behind the counter: the car-door tool. $10.", "register counter" = "There's a button under the counter labeled PANIC. Marty has pressed it twice. Both times for a spider." }
 
 [[room]]
 id = "laundromat"
+indoors = true
 district = "flamingo_heights"
 name = "Suds City Laundromat"
 short = "Suds"
@@ -274,28 +301,30 @@ income = 70
 [[action]]
 id = "sleep"
 at = ["motel_room"]
-verbs = ["sleep", "rest", "nap", "bed", "lay low", "hide"]
+verbs = ["sleep", "rest", "nap", "bed", "lay low"]
 button = "SLEEP"
+when = ["!flag:pursuit"]
+fail = "You can't sleep with a police cruiser idling outside Room 6. Officer Brick is doing stretches. Lose them first: RUN, HIDE, BRIBE, or GIVE UP."
 text = [
     "You sleep under the photo of Lucia. You dream of jet skis. Morning comes, and with it the cops have forgotten your face.",
     "You sleep like a man with a plan. The AC rattles a lullaby. The heat dies down outside.",
     "You lie down. The flamingo painting watches you. You sleep anyway. New day, clean slate.",
 ]
-effects = ["day+1", "heat=0", "payday", "set:slept", "unset:raced_today", "unset:atm_today", "unset:posted_today"]
+effects = ["clock:9", "heat=0", "pursuit=0", "replies=0", "payday", "set:slept", "unset:raced_today", "unset:atm_today", "unset:posted_today", "unset:tito_wiped", "unset:lucia_blocked"]
 
 [[action]]
 id = "post"
 at = ["motel_room"]
-verbs = ["post", "tweet", "social", "phone", "scroll"]
+verbs = ["post", "tweet", "post about lucia", "post on vibez"]
 button = "POST ABOUT LUCIA"
 when = ["!flag:posted_today"]
 fail = "You already posted today. Your one follower (a bot) has muted you."
 text = [
-    "You post a 4,000-word thread titled 'Why Lucia Would Actually Like Me (A Breakdown).' It gets one like. From a bot. You'll take it.",
-    "You comment 'first' on every Lucia fan page. You are not first. You are four-hundred-and-ninth. But you are there.",
+    "You open Vibez and post a 4,000-word thread titled 'Why Lucia Would Actually Like Me (A Breakdown).' It gets one like. From a bot. You'll take it.",
+    "You comment 'first' on every Lucia fan page on Vibez. You are not first. You are four-hundred-and-ninth. But you are there.",
     "You post a video edit of her bank footage set to a sad synthwave song. Someone comments 'bro.' Just 'bro.'",
 ]
-effects = ["set:posted_today", "notice+1"]
+effects = ["set:posted_today", "notice+1", "post:@you|Day {day} of becoming somebody. She'll see. #LuciaNoticeMe"]
 
 [[action]]
 id = "shrine"
@@ -357,7 +386,7 @@ text = '''
 You slide the slim jim down the window. Jiggle. Jiggle. Pop. You're in. Under the steering column, two wires: red and blue. You touch them together like you've seen in movies. The Stallion roars awake. It smells like mouthwash and secrets.
 @good You have a car! You can DRIVE TO other districts from any main street.
 '''
-effects = ["set:has_car", "take:slim_jim", "heat+1", "cutscene:car|DENTIST'S STALLION|'86, candy-apple red"]
+effects = ["set:has_car", "take:slim_jim", "heat+1", "find:car_stallion", "cutscene:car|DENTIST'S STALLION|'86, candy-apple red"]
 
 [[action]]
 id = "steal_stallion_no_tool"

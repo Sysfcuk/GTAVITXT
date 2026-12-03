@@ -23,6 +23,10 @@ A long white bridge over water so blue it looks photoshopped. Yachts glide under
 exits = { north = "mansion_gate", east = "yacht_club" }
 details = { "yachts water" = "A yacht passes with a helicopter on it. The helicopter has a smaller yacht on it." }
 
+[[room.notes]]
+when = ["time:night"]
+text = "@dim At night the causeway glows: every yacht lit up like a birthday cake, music drifting over the water from the Pratt mansion."
+
 [[room]]
 id = "yacht_club"
 district = "coral_keys"
@@ -49,6 +53,7 @@ details = { "gates pineapples gold" = "Gold pineapples. A symbol of hospitality.
 
 [[room]]
 id = "mansion_party"
+indoors = true
 music = "party"
 district = "coral_keys"
 name = "Pratt's Party"
@@ -63,6 +68,7 @@ details = { "flamingo bow tie" = "A flamingo in a bow tie. It looks at you like 
 
 [[room]]
 id = "vault_hall"
+indoors = true
 music = "tension"
 district = "coral_keys"
 name = "The Vault"

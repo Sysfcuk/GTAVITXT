@@ -818,6 +818,157 @@ const Cutscenes = (() => {
       bonus(c, w, h, t, income || '', 1.6, w / 2, h * 0.75);
     } },
 
+    // A drive between districts: the destination's skyline at dusk, your car
+    // on the highway, and the radio's display on the dash.
+    drive: { dur: 4, draw(c, w, h, t, [district, station, now]) {
+      backdrop(c, w, h, t, (district || '').toLowerCase());
+      c.fillStyle = 'rgba(10,2,20,0.35)'; c.fillRect(0, 0, w, h);
+      road(c, w, h, h * 0.54, t);
+      car(c, w * (0.15 + 0.55 * ease(seq(t, 0, 3.6))), h * 0.6, Math.min(1.6, w / 420), HOT);
+      neon(c, (district || '').toUpperCase(), w / 2, h * 0.16, fitSize(c, (district || '').toUpperCase(), w * 0.8, 40), TEAL, t);
+      // the dash: a radio display
+      const dw = Math.min(w * 0.86, 520), dh = Math.min(84, h * 0.15), dx = (w - dw) / 2, dy = h * 0.7;
+      const k = ease(seq(t, 0.4, 0.9));
+      c.save();
+      c.globalAlpha = k;
+      c.fillStyle = 'rgba(5,1,10,0.88)'; c.strokeStyle = TEAL; c.lineWidth = 2;
+      c.fillRect(dx, dy, dw, dh); c.strokeRect(dx, dy, dw, dh);
+      // equalizer bars
+      for (let i = 0; i < 10; i++) {
+        const bh = dh * (0.2 + 0.6 * Math.abs(Math.sin(t * (4 + i) + i * 1.7)));
+        c.fillStyle = i % 2 ? PINK : TEAL;
+        c.fillRect(dx + 10 + i * 7, dy + dh - 8 - bh * 0.8, 5, bh * 0.8);
+      }
+      const fs = Math.max(12, Math.min(22, dw / 22));
+      c.font = `900 ${fs}px ${MONO}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillStyle = GOLD; c.shadowColor = GOLD; c.shadowBlur = 8;
+      c.fillText((station || '').toUpperCase(), dx + 90, dy + dh * 0.32);
+      c.shadowBlur = 0;
+      // the now-playing line scrolls like a car stereo
+      c.font = `600 ${fs * 0.75}px ${MONO}`; c.fillStyle = WHITE;
+      const txt = (now || '') + '     ';
+      const tw = c.measureText(txt).width, room = dw - 100;
+      c.save(); c.beginPath(); c.rect(dx + 90, dy + dh * 0.5, room, dh * 0.45); c.clip();
+      const off = tw > room ? (t * 60) % tw : 0;
+      c.fillText(txt, dx + 90 - off, dy + dh * 0.72);
+      if (tw > room) c.fillText(txt, dx + 90 - off + tw, dy + dh * 0.72);
+      c.restore();
+      c.restore();
+    } },
+
+    chase: { dur: 3.5, draw(c, w, h, t) {
+      sky(c, w, h, [[0, '#05010a'], [1, '#1a0630']]);
+      skyline(c, w, h * 0.62, 11, '#0d0420', 0.25, t);
+      const red = Math.sin(t * 14) > 0;
+      c.fillStyle = red ? 'rgba(255,0,60,0.16)' : 'rgba(0,120,255,0.16)'; c.fillRect(0, 0, w, h);
+      road(c, w, h, h * 0.62, t * 2, 'rgba(255,255,255,0.4)');
+      const s = Math.min(1.5, w / 450), bob = Math.sin(t * 20) * 2;
+      car(c, w * 0.66 + Math.sin(t * 3) * 10, h * 0.72 + bob, s, HOT);
+      // the cruiser: a dark car with a light bar
+      const px = w * 0.2 + ease(seq(t, 0, 3)) * w * 0.12;
+      car(c, px, h * 0.72 - bob, s, '#1b1b2f');
+      c.fillStyle = red ? '#ff1f4b' : '#3b82ff';
+      c.shadowColor = c.fillStyle; c.shadowBlur = 30;
+      c.fillRect(px - 8 * s, h * 0.72 - 30 * s, 22 * s, 6 * s);
+      c.shadowBlur = 0;
+      bigText(c, w, h, t, 'WANTED', h * 0.24, red ? HOT : TEAL, 0.15);
+      caption(c, w, h, 'Lose them: FLOOR IT, RUN, HIDE, or BRIBE.', seq(t, 1.2, 1.7), GOLD);
+    } },
+
+    escape: { dur: 3, draw(c, w, h, t) {
+      sky(c, w, h, [[0, '#12051f'], [0.7, '#3a0ca3'], [1, '#ff4fa3']]);
+      stars(c, w, h, t, 5, 50);
+      skyline(c, w, h * 0.74, 3, INK, 0.4, t);
+      // the sirens shrink into the distance
+      const k = seq(t, 0, 2);
+      const r = Math.max(0, 1 - k);
+      if (r > 0) {
+        c.fillStyle = Math.sin(t * 14) > 0 ? `rgba(255,31,75,${r})` : `rgba(59,130,255,${r})`;
+        c.beginPath(); c.arc(w * 0.12 + k * w * 0.1, h * 0.7, 3 + 10 * r, 0, 7); c.fill();
+      }
+      bigText(c, w, h, t, 'LOST THEM', h * 0.36, TEAL, 0.2);
+      caption(c, w, h, 'The sirens fade. Your heart does not.', seq(t, 1, 1.5));
+    } },
+
+    // The heist planning board: a blueprint with pins and string.
+    heist: { dur: 4.5, draw(c, w, h, t, [approach, job]) {
+      c.fillStyle = '#0b2545'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(110,231,255,0.15)'; c.lineWidth = 1;
+      const g = Math.max(20, w / 24);
+      for (let x = 0; x < w; x += g) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+      for (let y = 0; y < h; y += g) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+      // mansion floor plan, drawn line by line
+      const k = ease(seq(t, 0.2, 1.6));
+      const bx = w * 0.18, by = h * 0.34, bw = w * 0.64, bh = h * 0.36;
+      c.strokeStyle = 'rgba(230,248,255,0.85)'; c.lineWidth = 2;
+      c.setLineDash([bw * 2 + bh * 2]); c.lineDashOffset = (bw * 2 + bh * 2) * (1 - k);
+      c.strokeRect(bx, by, bw, bh);
+      c.setLineDash([]);
+      if (k > 0.6) {
+        c.beginPath(); c.moveTo(bx + bw * 0.4, by); c.lineTo(bx + bw * 0.4, by + bh * 0.6);
+        c.moveTo(bx + bw * 0.4, by + bh * 0.6); c.lineTo(bx + bw, by + bh * 0.6); c.stroke();
+        c.beginPath(); c.arc(bx + bw * 0.78, by + bh * 0.3, Math.min(bw, bh) * 0.14, 0, 7); c.stroke();
+      }
+      // pins and red string
+      const pins = [[bx + bw * 0.1, by + bh * 0.8], [bx + bw * 0.5, by + bh * 0.85], [bx + bw * 0.78, by + bh * 0.3]];
+      const ks = seq(t, 1.2, 2.4);
+      c.strokeStyle = HOT; c.lineWidth = 2;
+      c.beginPath();
+      pins.forEach(([x, y], i) => {
+        if (i === 0) c.moveTo(x, y);
+        else if (ks * 2 >= i) c.lineTo(x, y);
+      });
+      c.stroke();
+      pins.forEach(([x, y], i) => {
+        if (ks * 2 + 0.01 < i) return;
+        c.fillStyle = i === 2 ? GOLD : HOT;
+        c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
+      });
+      const a = (approach || 'THE PLAN').toUpperCase();
+      title(c, a, w / 2, h * 0.18, fitSize(c, a, w * 0.86, Math.min(64, h * 0.11)), GOLD, INK, seq(t, 0.3, 1));
+      caption(c, w, h, (job || '').toUpperCase(), seq(t, 1.8, 2.3), TEAL);
+    } },
+
+    raid: { dur: 4, draw(c, w, h, t, [name, outcome]) {
+      backdrop(c, w, h, t, 'glades');
+      c.fillStyle = 'rgba(10,2,20,0.55)'; c.fillRect(0, 0, w, h);
+      const saved = (outcome || '').toUpperCase() !== 'LOST';
+      // two gangs of silhouettes, one of them running
+      const run = ease(seq(t, 0.8, 2.4));
+      for (let i = 0; i < 3; i++) {
+        figure(c, w * (0.55 + i * 0.1) + run * w * 0.5, h * 0.86, Math.min(110, h * 0.2), '#0e3b1a', 'walk', t + i);
+      }
+      figure(c, w * 0.25, h * 0.86, Math.min(150, h * 0.27), '#05010a', 'stand', t, { armOut: true });
+      neon(c, (name || '').toUpperCase(), w / 2, h * 0.16, fitSize(c, (name || '').toUpperCase(), w * 0.8, 34), TEAL, t);
+      bigText(c, w, h, t, saved ? 'SAVED!' : 'LOST', h * 0.36, saved ? GOLD : HOT, 1.4);
+      caption(c, w, h, saved ? 'The Swamp Kings run. Your business stays yours.' : 'The Swamp Kings take it.', seq(t, 2, 2.5));
+    } },
+
+    collect: { dur: 4.5, draw(c, w, h, t, [name, reward]) {
+      c.fillStyle = NIGHT; c.fillRect(0, 0, w, h);
+      rays(c, w, h, t, 'rgba(255,209,102,0.16)');
+      sparkles(c, w, h, t, 40, 9, GOLD);
+      const n = (name || '').toUpperCase();
+      bigText(c, w, h, t, 'COLLECTION COMPLETE', h * 0.3, GOLD, 0.2);
+      neon(c, n, w / 2, h * 0.5, fitSize(c, n, w * 0.8, 44), TEAL, t);
+      bonus(c, w, h, t, reward || '', 1.4, w / 2, h * 0.68);
+    } },
+
+    tag: { dur: 2.5, draw(c, w, h, t) {
+      c.fillStyle = '#1a1020'; c.fillRect(0, 0, w, h);
+      // brick wall
+      c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = 2;
+      for (let y = 0, row = 0; y < h; y += 28, row++) {
+        c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke();
+        for (let x = (row % 2) * 30; x < w; x += 60) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 28); c.stroke(); }
+      }
+      const k = outBack(seq(t, 0.1, 0.7));
+      c.save(); c.translate(w / 2, h * 0.48); c.rotate(-0.12); c.scale(k, k);
+      title(c, 'VI', 0, 0, Math.min(160, h * 0.35), PINK, INK, 1);
+      c.restore();
+      caption(c, w, h, 'Somebody was here. Somebody from the future.', seq(t, 0.8, 1.2));
+    } },
+
     ending: { dur: 7, draw(c, w, h, t, [name, sub, verdict, art]) {
       (ART[art] || ART.sunset)(c, w, h, t);
       letterbox(c, w, h, t, this.dur);

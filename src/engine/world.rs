@@ -8,12 +8,26 @@ use std::collections::HashMap;
 /// Known cutscene kinds (drawn by web/cutscenes.js).
 pub const CUTSCENE_KINDS: &[&str] = &[
     "intro", "location", "mission", "act", "news", "car", "robbery", "busted", "payday", "party", "door", "ending",
-    "gift", "style", "deal",
+    "gift", "style", "deal", "drive", "chase", "escape", "heist", "raid", "collect", "tag",
 ];
 
 /// Music moods (played by web/audio.js).
 pub const MUSIC_MOODS: &[&str] = &[
-    "motel", "beach", "club", "port", "swamp", "downtown", "keys", "party", "tension", "ending",
+    "motel",
+    "beach",
+    "club",
+    "port",
+    "swamp",
+    "downtown",
+    "keys",
+    "party",
+    "tension",
+    "ending",
+    "wave",
+    "freestyle",
+    "rock",
+    "talk",
+    "chase",
 ];
 
 pub const DIRECTIONS: &[&str] = &["north", "south", "east", "west", "up", "down", "in", "out"];
@@ -34,6 +48,13 @@ pub struct World {
     pub triggers: Vec<Trigger>,
     pub choices: Vec<Choice>,
     pub endings: Vec<Ending>,
+    pub stations: Vec<Station>,
+    pub ads: Vec<Ad>,
+    pub events: Vec<Event>,
+    pub contacts: Vec<Contact>,
+    pub collections: Vec<Collection>,
+    pub secrets: Vec<Secret>,
+    pub soundtrack: Vec<Soundtrack>,
     index: HashMap<(&'static str, String), usize>,
 }
 
@@ -64,6 +85,13 @@ impl World {
             w.choices.extend(f.choice);
             w.endings.extend(f.ending);
             extra.extend(f.dialogue);
+            w.stations.extend(f.station);
+            w.ads.extend(f.ad);
+            w.events.extend(f.event);
+            w.contacts.extend(f.contact);
+            w.collections.extend(f.collection);
+            w.secrets.extend(f.secret);
+            w.soundtrack.extend(f.soundtrack);
         }
         let mut inserted: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         for d in extra {
@@ -108,6 +136,12 @@ impl World {
         add("trigger", self.triggers.iter().map(|x| x.id.clone()).collect())?;
         add("choice", self.choices.iter().map(|x| x.id.clone()).collect())?;
         add("ending", self.endings.iter().map(|x| x.id.clone()).collect())?;
+        add("station", self.stations.iter().map(|x| x.id.clone()).collect())?;
+        add("ad", self.ads.iter().map(|x| x.id.clone()).collect())?;
+        add("event", self.events.iter().map(|x| x.id.clone()).collect())?;
+        add("contact", self.contacts.iter().map(|x| x.id.clone()).collect())?;
+        add("collection", self.collections.iter().map(|x| x.id.clone()).collect())?;
+        add("secret", self.secrets.iter().map(|x| x.id.clone()).collect())?;
         self.index = index;
         Ok(())
     }
@@ -161,6 +195,35 @@ impl World {
                 push(format!("choice {}", c.id), &o.effects);
             }
         }
+        push("game.new_day".into(), &g.new_day);
+        for st in &self.stations {
+            for l in &st.lines {
+                push(format!("station {}", st.id), &l.effects);
+            }
+        }
+        for r in &self.rooms {
+            for n in &r.notes {
+                push(format!("room {} note", r.id), &n.effects);
+            }
+        }
+        for ev in &self.events {
+            push(format!("event {}", ev.id), &ev.effects);
+            push(format!("event {}", ev.id), &ev.ignore_effects);
+            for o in &ev.options {
+                push(format!("event {}", ev.id), &o.effects);
+            }
+        }
+        for c in &self.contacts {
+            for t in &c.calls {
+                push(format!("contact {}", c.id), &t.effects);
+            }
+        }
+        for c in &self.collections {
+            push(format!("collection {}", c.id), &c.on_complete);
+        }
+        for sc in &self.secrets {
+            push(format!("secret {}", sc.id), &sc.effects);
+        }
         v
     }
 
@@ -197,6 +260,37 @@ impl World {
             for o in &c.options {
                 push(format!("choice {}", c.id), &o.when);
             }
+        }
+        for st in &self.stations {
+            for l in &st.lines {
+                push(format!("station {}", st.id), &l.when);
+            }
+        }
+        for a in &self.ads {
+            push(format!("ad {}", a.id), &a.when);
+        }
+        for r in &self.rooms {
+            for n in &r.notes {
+                push(format!("room {} note", r.id), &n.when);
+            }
+        }
+        for ev in &self.events {
+            push(format!("event {}", ev.id), &ev.when);
+            for o in &ev.options {
+                push(format!("event {} option", ev.id), &o.when);
+            }
+        }
+        for c in &self.contacts {
+            push(format!("contact {}", c.id), &c.when);
+            for t in &c.calls {
+                push(format!("contact {} call", c.id), &t.when);
+            }
+        }
+        for sc in &self.secrets {
+            push(format!("secret {}", sc.id), &sc.when);
+        }
+        for m in &self.soundtrack {
+            push("soundtrack".into(), &m.when);
         }
         v
     }
@@ -249,7 +343,10 @@ impl World {
                 need(&mut errs, "room", &n.room, &ctx);
             }
             for p in &n.moves {
-                need(&mut errs, "room", &p.room, &ctx);
+                // "here" follows the player around (police on your tail).
+                if p.room != "here" {
+                    need(&mut errs, "room", &p.room, &ctx);
+                }
             }
             if n.talk.is_empty() {
                 errs.push(format!("{ctx}: has nothing to say"));
@@ -272,10 +369,67 @@ impl World {
             if m.steps.is_empty() {
                 errs.push(format!("mission {}: no steps", m.id));
             }
+            if !m.alternative_to.is_empty() {
+                need(&mut errs, "mission", &m.alternative_to, &format!("mission {}", m.id));
+            }
         }
         for c in &self.choices {
             if c.options.is_empty() {
                 errs.push(format!("choice {}: no options", c.id));
+            }
+        }
+        for st in &self.stations {
+            if !MUSIC_MOODS.contains(&st.music.as_str()) {
+                errs.push(format!("station {}: unknown music mood `{}`", st.id, st.music));
+            }
+            if st.lines.is_empty() && st.songs.is_empty() {
+                errs.push(format!("station {}: has nothing to play", st.id));
+            }
+        }
+        for m in &self.soundtrack {
+            if !MUSIC_MOODS.contains(&m.music.as_str()) {
+                errs.push(format!("soundtrack: unknown music mood `{}`", m.music));
+            }
+        }
+        for ev in &self.events {
+            let ctx = format!("event {}", ev.id);
+            for at in &ev.at {
+                if let Some(d) = at.strip_prefix("district:") {
+                    need(&mut errs, "district", d, &ctx);
+                } else if !at.is_empty() {
+                    need(&mut errs, "room", at, &ctx);
+                }
+            }
+            if !["enter", "tick"].contains(&ev.on.as_str()) {
+                errs.push(format!("{ctx}: `on` must be \"enter\" or \"tick\""));
+            }
+            if ev.on == "tick" && !ev.options.is_empty() {
+                errs.push(format!("{ctx}: tick events can't have options (there's no room to stay in)"));
+            }
+            if ev.chance == 0 || ev.chance > 100 {
+                errs.push(format!("{ctx}: chance must be 1-100"));
+            }
+            for o in &ev.options {
+                if o.label.trim().is_empty() {
+                    errs.push(format!("{ctx}: an option has no label"));
+                }
+            }
+        }
+        for sc in &self.secrets {
+            let ctx = format!("secret {}", sc.id);
+            need(&mut errs, "collection", &sc.collection, &ctx);
+            if !sc.room.is_empty() {
+                need(&mut errs, "room", &sc.room, &ctx);
+            }
+        }
+        for c in &self.collections {
+            if !self.secrets.iter().any(|s| s.collection == c.id) {
+                errs.push(format!("collection {}: has no secrets", c.id));
+            }
+        }
+        for c in &self.contacts {
+            if c.calls.is_empty() && c.voicemail.is_empty() {
+                errs.push(format!("contact {}: has no calls or voicemail", c.id));
             }
         }
         let flags = self.settable_flags();
@@ -299,8 +453,9 @@ impl World {
     }
 
     fn is_number(&self, name: &str) -> bool {
-        matches!(name, "owned" | "crew_size" | "turns")
+        matches!(name, "owned" | "crew_size" | "turns" | "hour")
             || self.find("stat", name).is_some()
+            || self.find("collection", name).is_some()
             || name.strip_prefix("mission:").is_some_and(|m| self.find("mission", m).is_some())
     }
 
@@ -319,12 +474,16 @@ impl World {
                     "owns" => Some("business"),
                     "crew" => Some("crew"),
                     "done" | "active" | "started" => Some("mission"),
+                    "found" => Some("secret"),
                     _ => None,
                 };
                 if let Some(k) = k {
                     if self.find(k, arg).is_none() {
                         errs.push(format!("{ctx}: unknown {k} `{arg}`"));
                     }
+                }
+                if kind == "time" && !super::logic::TIMES.contains(&arg.as_str()) {
+                    errs.push(format!("{ctx}: unknown time `{arg}` (night, day, morning, afternoon, evening)"));
                 }
                 if kind == "flag" && !flags.contains(arg) {
                     errs.push(format!("{ctx}: flag `{arg}` is checked but never set"));
@@ -346,8 +505,9 @@ impl World {
                     "give" | "take" | "remove" => Some("item"),
                     "goto" => Some("room"),
                     "start" | "advance" | "complete" | "reset" => Some("mission"),
-                    "own" => Some("business"),
+                    "own" | "disown" => Some("business"),
                     "recruit" => Some("crew"),
+                    "find" => Some("secret"),
                     "choice" => Some("choice"),
                     "end" => Some("ending"),
                     _ => None,
@@ -378,6 +538,22 @@ impl World {
                 }
                 if kind == "fx" && !["flash", "shake", "love"].contains(&arg.as_str()) {
                     errs.push(format!("{ctx}: unknown fx `{arg}`"));
+                }
+                if kind == "clock" && !arg.parse::<i64>().is_ok_and(|h| (0..24).contains(&h)) {
+                    errs.push(format!("{ctx}: clock needs an hour, 0-23"));
+                }
+                if kind == "text" {
+                    match arg.split_once('|') {
+                        Some((c, _)) if self.find("contact", c).is_some() => {}
+                        Some((c, _)) => errs.push(format!("{ctx}: unknown contact `{c}`")),
+                        None => errs.push(format!("{ctx}: text needs contact|message")),
+                    }
+                }
+                if kind == "post" && !arg.contains('|') {
+                    errs.push(format!("{ctx}: post needs author|message"));
+                }
+                if kind == "radio" && arg != "off" && self.find("station", arg).is_none() {
+                    errs.push(format!("{ctx}: unknown station `{arg}`"));
                 }
             }
         }

@@ -11,7 +11,7 @@ const main = async () => {
   // Rust draws the terminal into an offscreen 2D canvas; a WebGL shader then
   // composites it over an animated synthwave scene with CRT effects. Without
   // WebGL we fall back to drawing straight onto the visible canvas.
-  const fx = { flash: 0, shake: 0, love: 0 };
+  const fx = { flash: 0, shake: 0, love: 0, night: 0, siren: 0, gold: 0 };
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const gl = new URLSearchParams(location.search).has('nogl') ? null : makeGL(canvas);
   const tc = gl ? document.createElement('canvas') : canvas;
@@ -131,11 +131,135 @@ const main = async () => {
     actions.replaceChildren(...entries.filter((e) => e[0] !== '@').map((cmd) => {
       const b = document.createElement('button');
       b.textContent = cmd;
-      b.addEventListener('click', () => send(cmd));
+      // the PHONE suggestion opens the phone itself
+      b.addEventListener('click', () => (cmd === 'PHONE' ? openPhone(true) : send(cmd)));
       return b;
     }));
     actions.scrollLeft = 0;
+    refreshHud();
   }
+
+  // ---- the world around you: clock, radio, phone badge (Engine::hud_state)
+  const hud = { time: '', night: '0', chase: '0', station: '', now: '', unread: '0', completion: '0', day: '1' };
+  const toast = document.getElementById('toast');
+  const badge = document.getElementById('badge');
+  const phoneBtn = document.getElementById('phonebtn');
+  let toastTimer = 0;
+  function showToast(html) {
+    toast.innerHTML = html;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 4500);
+  }
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function refreshHud() {
+    const before = { ...hud };
+    for (const line of readOut(wasm.hud_state()).split('\n')) {
+      const i = line.indexOf('=');
+      if (i > 0) hud[line.slice(0, i)] = line.slice(i + 1);
+    }
+    if (hud.station && (hud.now !== before.now || hud.station !== before.station) && hud.now) {
+      showToast(`&#128251; <b>${esc(hud.station)}</b> &nbsp;${esc(hud.now)}`);
+    } else if (!hud.station && before.station) {
+      toast.classList.remove('show');
+    }
+    badge.textContent = +hud.unread ? hud.unread : '';
+    if (phone.classList.contains('open')) renderPhone();
+  }
+  // How dark the sky is (0 day, 1 night) from the clock "HH:MM".
+  function darkness() {
+    if (!hud.time) return 0;
+    const [hh, mm] = hud.time.split(':').map(Number);
+    const h = hh + mm / 60;
+    if (h >= 21 || h < 5) return 1;
+    if (h >= 18) return (h - 18) / 3;      // dusk
+    if (h < 8) return 1 - (h - 5) / 3;     // dawn
+    return 0;
+  }
+
+  // ---- the phone: contacts (tap to call), text threads, the Vibez feed
+  const phone = document.getElementById('phone');
+  const phList = document.getElementById('ph-list');
+  const phCallbar = document.getElementById('ph-callbar');
+  const phCall = document.getElementById('ph-call');
+  const tabs = [...phone.querySelectorAll('nav button')];
+  let tab = 'contacts', thread = null;
+  const COLORS = ['#ff4fa3', '#2de2e6', '#ffd166', '#7cffb2', '#b8a6ff', '#ffb86b'];
+  const avatar = (name) => {
+    const c = COLORS[[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+    return `<span class="av" style="background:${c}">${esc(name.replace(/^(the|dj|officer|big|abuela)\s+/i, '')[0] || '?')}</span>`;
+  };
+  function phoneData() {
+    const contacts = [], msgs = [];
+    for (const line of readOut(wasm.phone()).split('\n')) {
+      const f = line.split('\t');
+      if (f[0] === 'C') contacts.push({ name: f[1], word: f[2] });
+      else if (f[0] === 'T' || f[0] === 'P') msgs.push({ kind: f[0], from: f[1], unread: f[2] === '1', body: f.slice(3).join('\t') });
+    }
+    return { contacts, msgs };
+  }
+  function renderPhone() {
+    const { contacts, msgs } = phoneData();
+    document.getElementById('ph-time').textContent = hud.time ? `DAY ${hud.day}  ${hud.time}` : '';
+    document.getElementById('ph-pct').textContent = `${hud.completion}% COMPLETE`;
+    document.getElementById('ph-tbadge').textContent = msgs.filter((m) => m.kind === 'T' && m.unread).length || '';
+    document.getElementById('ph-pbadge').textContent = msgs.filter((m) => m.kind === 'P' && m.unread).length || '';
+    tabs.forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    const callable = (name) => contacts.find((c) => c.name === name);
+    let html = '';
+    phCallbar.hidden = true;
+    if (tab === 'contacts') {
+      html = contacts.map((c) => `<div class="row" data-call="${esc(c.word)}">${avatar(c.name)}<div class="who"><b>${esc(c.name)}</b></div><button tabindex="-1">CALL</button></div>`).join('')
+        || '<div class="empty">No contacts yet.<br>You are, technically, a nobody.</div>';
+    } else if (tab === 'texts' && thread) {
+      html = `<button class="back" data-back="1">&#9664; ALL TEXTS</button><div class="row" style="cursor:default">${avatar(thread)}<div class="who"><b>${esc(thread)}</b></div></div>`
+        + msgs.filter((m) => m.kind === 'T' && m.from === thread).map((m) => `<div class="bubble">${esc(m.body)}</div>`).join('');
+      const c = callable(thread);
+      if (c) { phCallbar.hidden = false; phCall.textContent = `CALL ${thread.toUpperCase()}`; phCall.dataset.call = c.word; }
+    } else if (tab === 'texts') {
+      const threads = new Map();
+      msgs.filter((m) => m.kind === 'T').forEach((m) => {
+        const t = threads.get(m.from) || { last: '', unread: false };
+        threads.delete(m.from); // newest thread first
+        threads.set(m.from, { last: m.body, unread: t.unread || m.unread });
+      });
+      html = [...threads].reverse().map(([from, t]) => `<div class="row${t.unread ? ' new' : ''}" data-thread="${esc(from)}">${avatar(from)}<div class="who"><b>${esc(from)}</b><span>${esc(t.last)}</span></div></div>`).join('')
+        || '<div class="empty">No texts. Nobody texts a nobody.</div>';
+    } else {
+      html = msgs.filter((m) => m.kind === 'P').reverse().map((m, i, all) => {
+        const n = all.length - i;
+        const likes = (n * 7919 + m.body.length * 31) % 900 + (/pinkneon/i.test(m.from) ? 48000 : 12);
+        return `<div class="post"><b>${esc(m.from)}</b>${m.unread ? ' <span style="color:#ff2a6d">&#9679;</span>' : ''}<div>${esc(m.body)}</div><div class="meta">&#9829; ${likes.toLocaleString()} &nbsp; &#8635; ${Math.floor(likes / 9)}</div></div>`;
+      }).join('') || '<div class="empty">Your feed is empty. Do something worth posting about.</div>';
+    }
+    phList.innerHTML = html;
+  }
+  function openPhone(open = !phone.classList.contains('open')) {
+    phone.classList.toggle('open', open);
+    if (open) {
+      thread = null;
+      const { msgs } = phoneData();
+      // open where the news is
+      const ut = msgs.some((m) => m.kind === 'T' && m.unread), up = msgs.some((m) => m.kind === 'P' && m.unread);
+      tab = ut ? 'texts' : up ? 'vibez' : tab;
+      renderPhone();
+      wasm.phone_read();
+      refreshButtons(); // saves, and drops the PHONE button and badge
+      Audio80.key();
+    }
+  }
+  phoneBtn.addEventListener('click', () => openPhone());
+  document.getElementById('ph-close').addEventListener('click', () => openPhone(false));
+  tabs.forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; thread = null; renderPhone(); phList.scrollTop = 0; }));
+  const call = (word) => { openPhone(false); send(`call ${word}`); };
+  phCall.addEventListener('click', () => call(phCall.dataset.call));
+  phList.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-call],[data-thread],[data-back]');
+    if (!row) return;
+    if (row.dataset.call) call(row.dataset.call);
+    else if (row.dataset.thread) { thread = row.dataset.thread; renderPhone(); }
+    else { thread = null; renderPhone(); }
+  });
 
   // Strings from Rust: a pointer, with the length from out_len().
   function readOut(ptr) {
@@ -190,6 +314,11 @@ const main = async () => {
     if (e.isComposing) return;
     if (Cutscenes.active() && !e.metaKey && !e.ctrlKey) {
       Cutscenes.skip();
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' && phone.classList.contains('open')) {
+      openPhone(false);
       e.preventDefault();
       return;
     }
@@ -273,6 +402,16 @@ const main = async () => {
     if (ev & 8) { fx.love = 1; fx.flash = 1; }                          // a big Lucia moment
     if (ev & 16) { fx.shake = 1; fx.flash = Math.max(fx.flash, 0.5); }  // crime!
     if (ev & 4) { fx.love = 1.5; fx.flash = 1; fx.shake = 1.5; }        // an ending
+    if (ev & 32) {                                                      // a text or post
+      phoneBtn.classList.remove('buzz'); void phoneBtn.offsetWidth; phoneBtn.classList.add('buzz');
+      if (navigator.vibrate && !reduceMotion) navigator.vibrate([60, 80, 60]);
+    }
+    if (ev & 64) { fx.gold = 1; fx.flash = Math.max(fx.flash, 0.4); }   // found a collectible
+    if (ev) refreshHud();
+    // ease the sky toward the clock, and the sirens toward the chase
+    fx.night += (darkness() - fx.night) * Math.min(1, dt * 1.5);
+    fx.siren += ((hud.chase === '1' ? 1 : 0) - fx.siren) * Math.min(1, dt * 3);
+    fx.gold = Math.max(0, fx.gold - dt * 0.8);
     fx.flash = Math.max(0, fx.flash - dt * 2.2);
     fx.shake = Math.max(0, fx.shake - dt * 3.5);
     fx.love = Math.max(0, fx.love - dt * 0.35);
@@ -295,6 +434,9 @@ varying vec2 vUv;
 uniform sampler2D tex;
 uniform vec2 res;        // CSS pixels
 uniform float time, flash, shake, love, curve;
+uniform float night;     // 0 day .. 1 night (from the game clock)
+uniform float siren;     // police chase: red/blue at the edges
+uniform float gold;      // found a collectible
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -310,20 +452,24 @@ vec3 scene(vec2 s) {
   vec3 col;
   if (s.y > hz) {
     float t = (s.y - hz) / (1.0 - hz);
-    col = mix(vec3(1.0, 0.30, 0.45), vec3(0.04, 0.0, 0.10), pow(t, 0.45));
+    // day: a hot pink sunset sky; night: indigo, with more stars and a moon
+    vec3 dayCol = mix(vec3(1.0, 0.36, 0.45), vec3(0.16, 0.10, 0.36), pow(t, 0.6));
+    vec3 nightCol = mix(vec3(0.30, 0.06, 0.32), vec3(0.01, 0.0, 0.05), pow(t, 0.35));
+    col = mix(dayCol, nightCol, night);
     vec2 cell = floor(s * res / 3.0);
-    float star = step(0.996, hash(cell)) * smoothstep(0.2, 0.8, t);
+    float star = step(0.996 - night * 0.003, hash(cell)) * smoothstep(0.2, 0.8, t) * (0.35 + 0.65 * night);
     col += star * (0.55 + 0.45 * sin(time * 2.5 + hash(cell + 7.0) * 40.0));
     vec2 sc = vec2(0.5, hz + 0.17);
-    float R = 0.19;
+    float R = mix(0.19, 0.1, night); // the moon is smaller than the sun
     vec2 d = (s - sc) * vec2(aspect, 1.0);
     float r = length(d);
     float yy = (sc.y - s.y) / R;
-    float gap = step(0.0, yy) * step(fract(yy * 5.0 + time * 0.35), yy * 0.55);
+    float gap = step(0.0, yy) * step(fract(yy * 5.0 + time * 0.35), yy * 0.55) * (1.0 - night);
     float disc = (1.0 - smoothstep(R - 0.004, R, r)) * (1.0 - gap);
     vec3 sun = mix(vec3(1.0, 0.92, 0.35), vec3(1.0, 0.18, 0.62), clamp((sc.y + R - s.y) / (2.0 * R), 0.0, 1.0));
-    col = mix(col, sun, disc);
-    col += vec3(1.0, 0.35, 0.6) * 0.35 * exp(-r * 5.0);
+    vec3 moon = vec3(0.55, 0.6, 0.8) * (0.7 + 0.25 * smoothstep(0.0, R, length(d - vec2(R * 0.35, R * 0.2))));
+    col = mix(col, mix(sun, moon, night), disc);
+    col += mix(vec3(1.0, 0.35, 0.6) * 0.35, vec3(0.5, 0.6, 1.0) * 0.18, night) * exp(-r * 5.0);
   } else {
     float depth = 0.10 / max(hz - s.y, 0.0015);
     float x = (s.x - 0.5) * aspect * depth * 2.2;
@@ -332,7 +478,7 @@ vec3 scene(vec2 s) {
     float wdt = clamp(0.012 * depth, 0.012, 0.25);
     float lines = max(smoothstep(0.5 - wdt, 0.5, f.x), smoothstep(0.5 - wdt, 0.5, f.y));
     float fade = exp(-depth * 0.09);
-    vec3 lc = mix(vec3(1.0, 0.25, 0.7), vec3(0.18, 0.9, 0.95), smoothstep(0.0, hz, hz - s.y));
+    vec3 lc = mix(vec3(1.0, 0.25, 0.7), vec3(0.18, 0.9, 0.95), clamp(smoothstep(0.0, hz, hz - s.y) + night * 0.4, 0.0, 1.0));
     col = vec3(0.05, 0.0, 0.11) + lines * lc * fade * 1.2;
     col += vec3(1.0, 0.3, 0.6) * 0.5 * exp(-(hz - s.y) * 22.0);
   }
@@ -372,6 +518,11 @@ void main() {
   vec3 col = bg * (1.0 - t.a) + text + glow * 0.55;
 
   col += vec3(1.0, 0.25, 0.6) * flash * 0.22;
+  col += vec3(1.0, 0.8, 0.3) * gold * 0.15;
+  // the cops are on you: red and blue sweep the edges of the screen
+  float edgeD = smoothstep(0.5, 1.0, length(u - 0.5) * 1.5);
+  float wail = step(0.0, sin(time * 9.0));
+  col += siren * edgeD * mix(vec3(1.0, 0.05, 0.15), vec3(0.1, 0.3, 1.0), wail) * 0.5;
   col += vec3(1.0, 0.2, 0.55) * love * 0.18 * (0.5 + 0.5 * sin(time * 6.0)) * smoothstep(0.2, 0.9, length(u - 0.5) * 1.6);
 
   float scan = 0.93 + 0.07 * sin(gl_FragCoord.y * 2.1);
@@ -416,7 +567,7 @@ function makeGL(canvas) {
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const U = {};
-  for (const n of ['res', 'time', 'flash', 'shake', 'love', 'curve']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['res', 'time', 'flash', 'shake', 'love', 'curve', 'night', 'siren', 'gold']) U[n] = gl.getUniformLocation(prog, n);
   const CURVE = 0.028;
   let cssW = 1, cssH = 1, curveNow = CURVE;
   return {
@@ -428,6 +579,9 @@ function makeGL(canvas) {
       gl.uniform1f(U.flash, fx.flash);
       gl.uniform1f(U.shake, still ? 0 : fx.shake);
       gl.uniform1f(U.love, fx.love);
+      gl.uniform1f(U.night, fx.night);
+      gl.uniform1f(U.siren, still ? fx.siren * 0.5 : fx.siren);
+      gl.uniform1f(U.gold, fx.gold);
       curveNow = still ? 0 : CURVE;
       gl.uniform1f(U.curve, curveNow);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

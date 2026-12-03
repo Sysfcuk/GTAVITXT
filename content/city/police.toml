@@ -1,0 +1,332 @@
+# THE COPS: heat turns into chases. From two stars, a patrol can spot you when
+# you arrive somewhere. Then you have three moves to lose them: FLOOR IT (your
+# car, on a main street), RUN FOR IT, HIDE, BRIBE, call Tito, or GIVE UP.
+# Leave it too long and you're busted: cash, a night in a cell, a day lost.
+
+[[npc]]
+id = "cops"
+name = "the cops"
+words = ["cops", "cop", "police", "officer", "officers", "brick", "mortar", "cruiser"]
+moves = [{ room = "here", when = ["flag:pursuit"] }]
+here = "@warn A POLICE CRUISER sits right behind you, lights spinning. Officers Brick and Mortar are getting out. Slowly. They love this part."
+desc = "Officer Brick: large, mustached, eating a cruller. Officer Mortar: larger, more mustached, eating Officer Brick's cruller."
+
+[[npc.talk]]
+when = ["heat>=4"]
+text = "OFFICER BRICK: Four stars, pal. You know what that means? Paperwork. For ME. Hands on the hood.\nOFFICER MORTAR: ...Unless somebody's got a donation for the Policeman's Ball.\n@dim (BRIBE THE COPS, or get moving.)"
+
+[[npc.talk]]
+text = [
+    "OFFICER BRICK: Don't move! ...Okay, you can move a little. Toward the car.\nOFFICER MORTAR: We've got a few questions about a banana.",
+    "OFFICER MORTAR: License, registration, and an explanation for... all of this.\n@dim (They're in no hurry. You should be.)",
+]
+
+# ---------------------------------------------------------------- getting spotted
+
+[[event]]
+id = "cops_spot_2"
+when = ["heat=2", "!flag:pursuit"]
+chance = 15
+text = [
+    "@warn WHOOP-WHOOP. A patrol car swings around the corner, slows down next to you, and the officer squints. He checks a printout. He checks you. Lights on.",
+    "@warn A cop on a bicycle points at you, then at a sketch of a man holding a banana. The sketch is extremely accurate. He radios it in.",
+]
+effects = ["set:pursuit", "pursuit=0", "cutscene:chase", "fx:shake"]
+
+[[event]]
+id = "cops_spot_3"
+when = ["heat=3", "!flag:pursuit"]
+chance = 30
+text = [
+    "@warn Sirens. Two cruisers, from both ends of the street. Somebody on a loudspeaker says your description, and it's devastatingly fair.",
+    "@warn A police helicopter's spotlight finds you and stays on you, like your mom at a school play.",
+]
+effects = ["set:pursuit", "pursuit=0", "cutscene:chase", "fx:shake"]
+
+[[event]]
+id = "cops_spot_4"
+when = ["heat>=4", "!flag:pursuit"]
+chance = 50
+text = [
+    "@warn Every cop in Vice City has your photo now, and it's your bad side. A cruiser jumps the curb. Then another. Then a guy on a police Segway.",
+    "@warn SWAT van. For you. You're honored. You're also in a lot of trouble.",
+]
+effects = ["set:pursuit", "pursuit=0", "cutscene:chase", "fx:shake"]
+
+# Each move you're still being chased, they close in.
+[[trigger]]
+id = "pursuit_tick"
+once = false
+tick = true
+when = ["flag:pursuit"]
+effects = ["pursuit+1"]
+
+[[trigger]]
+id = "pursuit_close"
+once = false
+tick = true
+when = ["flag:pursuit", "pursuit=2"]
+text = "@warn The cruiser is right on your bumper. Lights in every mirror. You've got about one more move."
+
+[[trigger]]
+id = "pursuit_caught"
+once = false
+tick = true
+when = ["flag:pursuit", "pursuit>=4"]
+text = "@warn They box you in. Officer Brick finishes his cruller first, which is somehow the most humiliating part."
+effects = ["heat=5"]
+
+# ---------------------------------------------------------------- busted
+
+[[trigger]]
+id = "busted_tito"
+once = false
+when = ["heat>=5", "crew:tito", "!room:vault_hall"]
+text = '''
+@warn WEE-OOO WEE-OOO.
+Five stars. Cuffs, cruiser, a night in a holding cell with a man who claims to be "the real Kevin." In the morning, your file has mysteriously become a PDF of a cat.
+TITO (on your one phone call): You're welcome. That fine still came out of your account though. I'm a hacker, bro, not a magician.
+'''
+effects = ["cash*90", "heat=0", "pursuit=0", "unset:pursuit", "rep-5", "cutscene:busted", "clock:9", "goto:motel_room"]
+
+[[trigger]]
+id = "busted"
+once = false
+when = ["heat>=5", "!crew:tito", "!room:vault_hall"]
+text = '''
+@warn WEE-OOO WEE-OOO.
+Five stars. The entire Vice City police department arrives at once, including the guy on the Segway. You are tackled, processed, fined a third of everything you own, and spend the night in a holding cell with a man who claims to be "the real Kevin." In the morning they drop you back at your motel with a pamphlet: "So You've Been Busted."
+'''
+effects = ["cash*70", "heat=0", "pursuit=0", "unset:pursuit", "rep-5", "cutscene:busted", "clock:9", "goto:motel_room"]
+
+# ---------------------------------------------------------------- getting away
+
+# FLOOR IT: your car is on the main street. The faster it is, the better.
+[[action]]
+id = "floor_it_fast"
+at = ["flamingo_ave", "neon_mile", "dock_road", "glades_hwy", "row_plaza", "causeway"]
+verbs = ["floor it", "drive away", "lose them", "outrun", "escape", "getaway"]
+button = "FLOOR IT"
+when = ["flag:pursuit", "flag:has_car", "car_speed>=3"]
+priority = 10
+text = [
+    "You drop into the driver's seat and FLOOR IT. The cruiser's in your mirror for exactly four seconds. Then it's a dot. Then it's a memory. Then it's a funny story.",
+    "Second gear. Third. Fourth. You take a corner so hard a palm tree applauds. The sirens fade into the synth line of whatever's on the radio.",
+]
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "rep+2", "cutscene:escape"]
+
+[[action]]
+id = "floor_it_ok"
+at = ["flamingo_ave", "neon_mile", "dock_road", "glades_hwy", "row_plaza", "causeway"]
+verbs = ["floor it", "drive away", "lose them", "outrun", "escape", "getaway"]
+button = "FLOOR IT"
+when = ["flag:pursuit", "flag:has_car", "car_speed=2", "chance:70"]
+priority = 9
+text = "You floor it. It's not a fast car, but it's a mean one, and you know these streets. Left, right, through a car wash, out the other side. Clean. Literally."
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "rep+2", "cutscene:escape"]
+
+[[action]]
+id = "floor_it_slow"
+at = ["flamingo_ave", "neon_mile", "dock_road", "glades_hwy", "row_plaza", "causeway"]
+verbs = ["floor it", "drive away", "lose them", "outrun", "escape", "getaway"]
+button = "FLOOR IT"
+when = ["flag:pursuit", "flag:has_car", "car_speed<2", "chance:45"]
+priority = 8
+text = "You floor it. The Stallion coughs, thinks about it, and then, out of pure spite, goes. You lose them in a drive-thru. The cashier hands you a milkshake. You didn't order it. You take it."
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "rep+2", "cutscene:escape"]
+
+[[action]]
+id = "floor_it_fail"
+at = ["flamingo_ave", "neon_mile", "dock_road", "glades_hwy", "row_plaza", "causeway"]
+verbs = ["floor it", "drive away", "lose them", "outrun", "escape", "getaway"]
+when = ["flag:pursuit", "flag:has_car"]
+priority = 7
+text = [
+    "You floor it. The cruiser floors it too. Turns out theirs has more floor. They're still on you. (A faster car would help. Some of Vice City's are... available.)",
+    "You peel out, fishtail, and stall. By the time it starts, they're right there, waving. They're having a great time.",
+]
+effects = ["pursuit+1"]
+
+[[action]]
+id = "floor_it_no_car"
+verbs = ["floor it", "drive away", "outrun", "getaway"]
+when = ["flag:pursuit"]
+priority = 6
+text = "You need your car for that, and your car's back on a main street (if you even have one). RUN FOR IT, HIDE, or BRIBE THE COPS."
+
+# RUN FOR IT: on foot. A coin flip, unless you know the land.
+[[action]]
+id = "run_earl"
+at = ["district:palmetto_glades"]
+verbs = ["run for it", "flee", "sprint", "leg it", "run away", "make a run"]
+button = "RUN FOR IT"
+when = ["flag:pursuit", "crew:earl"]
+priority = 10
+text = "You sprint into the sawgrass. An airboat roars out of nowhere: Earl, in a captain's hat and swim trunks.\nEARL: Get in, partner! These boys don't know the back water!\n@dim They don't. Twenty minutes later you're eating boiled peanuts on his porch."
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "cutscene:escape"]
+
+[[action]]
+id = "run_ok"
+verbs = ["run for it", "flee", "sprint", "leg it", "run away", "make a run"]
+button = "RUN FOR IT"
+when = ["flag:pursuit", "chance:40"]
+priority = 9
+text = [
+    "You run. Over a hedge, through a backyard barbecue (you take a rib), over a fence, and into an alley. Silence. You did it. You also have a rib.",
+    "You run like you're late for something important. Officer Brick runs like he's late for nothing. You win.",
+]
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "cutscene:escape"]
+
+[[action]]
+id = "run_fail"
+verbs = ["run for it", "flee", "sprint", "leg it", "run away", "make a run"]
+when = ["flag:pursuit"]
+priority = 8
+text = [
+    "You run. You trip over a flamingo lawn ornament. Officer Mortar helps you up, which is nice, and then doesn't let go, which is less nice. You wriggle free, but they're closer now.",
+    "You run straight into a guy carrying a mattress. The cops catch up while you apologize. Still loose. Barely.",
+]
+effects = ["pursuit+1"]
+
+# HIDE: only where there's somewhere to hide.
+[[action]]
+id = "hide_ok"
+at = ["back_alley", "laundromat", "the_beach", "warehouse_9", "container_yard", "bait_shop", "club_velvet", "pelican_pier", "airboat_dock", "spray_shop", "iron_flamingo"]
+verbs = ["hide", "duck", "take cover", "hide somewhere"]
+button = "HIDE"
+when = ["flag:pursuit", "chance:60"]
+priority = 10
+text = [
+    "You hide. Two cops walk right past you, arguing about a fantasy football trade. They never look down. Gone.",
+    "You fold yourself into the least dignified hiding spot available. It works. Dignity is overrated.",
+    "You go perfectly still. A cop looks right at you, then at a seagull, then decides the seagull is more suspicious. He chases the seagull.",
+]
+effects = ["unset:pursuit", "pursuit=0", "heat-1", "cutscene:escape"]
+
+[[action]]
+id = "hide_fail"
+at = ["back_alley", "laundromat", "the_beach", "warehouse_9", "container_yard", "bait_shop", "club_velvet", "pelican_pier", "airboat_dock", "spray_shop", "iron_flamingo"]
+verbs = ["hide", "duck", "take cover", "hide somewhere"]
+when = ["flag:pursuit"]
+priority = 9
+text = "You hide. Your phone rings. Your ringtone is a synthwave remix of Lucia's name. Officer Brick: 'Come on out, Romeo.'"
+effects = ["pursuit+1"]
+
+[[action]]
+id = "hide_nowhere"
+verbs = ["hide", "duck", "take cover"]
+when = ["flag:pursuit"]
+priority = 8
+text = "There's nowhere to hide here. Back alleys, warehouses, laundromats, beaches: places with corners. Or just RUN FOR IT."
+
+# BRIBE: the Policeman's Ball always needs donations.
+[[action]]
+id = "bribe_cops_2"
+verbs = ["bribe cops", "bribe officer", "bribe police", "bribe them", "pay cops", "bribe", "donate"]
+button = "BRIBE THE COPS ($150)"
+when = ["flag:pursuit", "heat<=2", "cash>=150"]
+priority = 10
+text = "You fold $150 into a flyer for the Policeman's Ball.\nOFFICER BRICK: Well, would you look at that. A patron of the arts.\n@dim They drive off. Officer Mortar waves."
+effects = ["cash-150", "unset:pursuit", "pursuit=0", "heat-1"]
+
+[[action]]
+id = "bribe_cops_3"
+verbs = ["bribe cops", "bribe officer", "bribe police", "bribe them", "pay cops", "bribe", "donate"]
+button = "BRIBE THE COPS ($300)"
+when = ["flag:pursuit", "heat=3", "cash>=300"]
+priority = 10
+text = "Three stars costs three hundred. Officer Mortar counts it twice, licking his thumb.\nOFFICER MORTAR: We were never here. You were never here. Is anyone ever really anywhere?"
+effects = ["cash-300", "unset:pursuit", "pursuit=0", "heat-1"]
+
+[[action]]
+id = "bribe_cops_4"
+verbs = ["bribe cops", "bribe officer", "bribe police", "bribe them", "pay cops", "bribe", "donate"]
+button = "BRIBE THE COPS ($500)"
+when = ["flag:pursuit", "heat>=4", "cash>=500"]
+priority = 10
+text = "Five hundred dollars. Officer Brick puts on reading glasses to check the bills.\nOFFICER BRICK: You're lucky the Ball has a theme this year. 'Looking The Other Way.'"
+effects = ["cash-500", "unset:pursuit", "pursuit=0", "heat-2"]
+
+[[action]]
+id = "bribe_cops_broke"
+verbs = ["bribe cops", "bribe officer", "bribe police", "bribe them", "pay cops", "bribe", "donate"]
+when = ["flag:pursuit"]
+priority = 5
+text = "You pat your pockets meaningfully. The cops look at what's in them. They're insulted. ($150 a star, roughly. More when you're hotter.)"
+
+# Tito wipes the cameras (once a day).
+[[action]]
+id = "tito_wipe"
+verbs = ["call tito", "tito", "ask tito", "wipe cameras"]
+button = "CALL TITO"
+when = ["flag:pursuit", "crew:tito", "!flag:tito_wiped"]
+priority = 11
+text = "You call Tito. Both of his phones pick up.\nTITO: Say less.\n@dim Every traffic light in the district turns red at once. Except yours. The cruiser's plates come back as registered to a hot dog cart. By the time they've sorted it out, you're gone."
+effects = ["set:tito_wiped", "unset:pursuit", "pursuit=0", "heat-2", "cutscene:escape"]
+
+[[action]]
+id = "give_up"
+verbs = ["give up", "surrender", "hands up", "put hands up", "turn myself in"]
+button = "GIVE UP"
+when = ["flag:pursuit"]
+priority = 10
+text = "You put your hands up. Officer Brick looks disappointed. He had a whole tackle planned."
+effects = ["heat=5"]
+
+# While they're on you, the soundtrack knows.
+[[soundtrack]]
+when = ["flag:pursuit"]
+music = "chase"
+
+# ---------------------------------------------------------------- Spray & Pray
+
+[[room]]
+id = "spray_shop"
+indoors = true
+district = "flamingo_heights"
+name = "Spray & Pray"
+short = "Spray"
+map = [3, 2]
+card = "New color. New you. No questions."
+desc = '''
+A garage behind the Gas 'n' Gulp with a hand-painted sign: SPRAY & PRAY. NEW COLOR, NEW YOU, NO QUESTIONS. Inside, a paint booth hums under purple light, and a small man in a respirator and a gold chain stands next to a wall of paint chips with names like "Getaway Grey" and "Alibi Teal."
+'''
+exits = { west = "gas_station" }
+details = { "chips paint wall" = "Getaway Grey. Alibi Teal. Witness Protection Beige. Mistaken Identity Mauve. Lazaro mixes them himself.", "booth" = "The paint booth. Cars go in hot. They come out legally a different car." }
+
+[[npc]]
+id = "lazaro"
+name = "Lazaro"
+words = ["lazaro", "painter", "man", "laz"]
+room = "spray_shop"
+here = "LAZARO, the painter, waves a spray gun at you in greeting. Or warning. With Lazaro it's both."
+desc = "Lazaro has painted every getaway car in Leonida. He has never been arrested, because no cop has ever recognized a car he painted. Including his own."
+
+[[npc.talk]]
+when = ["heat>=1"]
+text = "LAZARO: Mm. You're glowing, papi. Not in a good way. In a 'police scanner' way. Hundred bucks, I make your car a different car. They're looking for red? Now it's Alibi Teal."
+
+[[npc.talk]]
+text = [
+    "LAZARO: You're clean right now. Come back when you're dirty. Everybody comes back.",
+    "LAZARO: You know what color the cops never look for? Beige. Nobody robs a bank in beige. That's the secret. Don't tell anyone.",
+]
+
+[[action]]
+id = "respray"
+at = ["spray_shop"]
+verbs = ["respray", "paint car", "spray car", "new paint", "pay lazaro", "get respray"]
+button = "RESPRAY THE CAR ($100)"
+when = ["flag:has_car", "heat>=1", "cash>=100"]
+text = [
+    "You roll your car into the booth. Lazaro sprays for ninety seconds, singing opera. The car comes out Alibi Teal with racing stripes and new plates. The heat's gone. The cops are looking for a car that no longer exists.",
+    "Lazaro: 'Witness Protection Beige?' You nod. Ninety seconds later, your car is the most forgettable car in Leonida. The scanners go quiet.",
+]
+effects = ["cash-100", "heat=0", "unset:pursuit", "pursuit=0", "cutscene:car|FRESH PAINT|the cops are looking for a car that doesn't exist"]
+
+[[action]]
+id = "respray_clean"
+at = ["spray_shop"]
+verbs = ["respray", "paint car", "spray car", "new paint", "get respray"]
+priority = -1
+text = "LAZARO: You're not hot, papi. And I don't paint for fun. Okay, I paint for fun, but not for free."

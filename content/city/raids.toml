@@ -1,0 +1,175 @@
+# RAIDS: the Swamp Kings don't like your empire. Every so often (from day 3)
+# they hit one of your businesses. Your manager texts you; get there in time
+# (about 90 minutes of game time) or lose the place. You can always buy it back.
+
+[[stat]]
+id = "raid_timer"
+label = "Raid timer"
+
+[[contact]]
+id = "benny"
+name = "Benny (your manager)"
+words = ["benny", "manager"]
+when = ["owned>=1"]
+
+[[contact.calls]]
+when = ["flag:raid_on"]
+text = "BENNY: BOSS. Why are you calling me?! Get over here! They're taking everything that isn't bolted down and some of the stuff that is!"
+
+[[contact.calls]]
+text = [
+    "BENNY: Business is good, boss. {owned} places, all making money while you sleep. Don't tell the Swamp Kings. Or the IRS. Mostly the IRS.",
+    "BENNY: Everything's fine. The laundry's clean, the money's cleaner. Hey, if the Swamp Kings ever hit us, I'll text you. You come running. Deal?",
+]
+
+# The raid clock: every move during a raid.
+[[trigger]]
+id = "raid_tick"
+once = false
+tick = true
+when = ["flag:raid_on"]
+effects = ["raid_timer+1"]
+
+# ---------------------------------------------------------------- Suds City Laundromat
+
+[[mission]]
+id = "defend_laundromat"
+act = 2
+repeatable = true
+title = "Defend Suds City"
+summary = "BENNY: Boss! The Swamp Kings are hitting Suds City! Get over here before they clean us out!"
+steps = ["Get to Suds City and fight off the Swamp Kings before they clean it out."]
+reward = "+5 REP. Suds City is safe."
+
+[[event]]
+id = "raid_laundromat"
+on = "tick"
+when = ["owns:laundromat", "!flag:raid_on", "day>=3", "!active:big_score", "!room:laundromat"]
+chance = 2
+effects = ["set:raid_on", "raid_timer=0", "text:benny|BOSS. Swamp Kings at Suds City. They're going for the dryers. Hurry!!", "start:defend_laundromat"]
+
+[[action]]
+id = "defend_laundromat"
+at = ["laundromat"]
+verbs = ["fight", "defend", "fight off", "chase off", "fight kings", "defend business", "kick out"]
+button = "FIGHT OFF THE SWAMP KINGS"
+when = ["active:defend_laundromat"]
+priority = 5
+text = "You burst into Suds City. Three Swamp Kings are loading the coin machines into a canoe. You pick up a laundry basket. You've never looked more dangerous. They leave the canoe."
+effects = ["complete:defend_laundromat", "unset:raid_on", "raid_timer=0", "rep+5", "heat+1", "cutscene:raid|Suds City Laundromat|SAVED"]
+
+[[trigger]]
+id = "lost_laundromat"
+tick = true
+once = false
+when = ["active:defend_laundromat", "raid_timer>=9"]
+text = "@warn Too late. Your phone buzzes."
+effects = ["reset:defend_laundromat", "unset:raid_on", "raid_timer=0", "disown:laundromat", "text:benny|They cleaned out Suds City. It's theirs now, boss. We can buy it back. It'll cost us.", "news:Suds City Laundromat looted overnight; 'even took the one sock,' says employee"]
+
+# ---------------------------------------------------------------- Gas 'n' Gulp
+
+[[mission]]
+id = "defend_gas_n_gulp"
+act = 2
+repeatable = true
+title = "Defend the Gas 'n' Gulp"
+summary = "BENNY: Boss! The Swamp Kings are hitting the Gas 'n' Gulp! Get over here before they clean us out!"
+steps = ["Get to the Gas 'n' Gulp and fight off the Swamp Kings before they clean it out."]
+reward = "+5 REP. the Gas 'n' Gulp is safe."
+
+[[event]]
+id = "raid_gas_n_gulp"
+on = "tick"
+when = ["owns:gas_n_gulp", "!flag:raid_on", "day>=3", "!active:big_score", "!room:gas_station"]
+chance = 2
+effects = ["set:raid_on", "raid_timer=0", "text:benny|BOSS. Swamp Kings at the Gas 'n' Gulp. They're going for the register. Hurry!!", "start:defend_gas_n_gulp"]
+
+[[action]]
+id = "defend_gas_n_gulp"
+at = ["gas_station"]
+verbs = ["fight", "defend", "fight off", "chase off", "fight kings", "defend business", "kick out"]
+button = "FIGHT OFF THE SWAMP KINGS"
+when = ["active:defend_gas_n_gulp"]
+priority = 5
+text = "You walk into the Gas 'n' Gulp. Two Swamp Kings are holding up Marty, who looks like he's having the worst deja vu of his life. You point at them. They see who it is. They put the money back, and one of them buys a hot dog on the way out, to seem casual."
+effects = ["complete:defend_gas_n_gulp", "unset:raid_on", "raid_timer=0", "rep+5", "heat+1", "cutscene:raid|Gas 'n' Gulp|SAVED"]
+
+[[trigger]]
+id = "lost_gas_n_gulp"
+tick = true
+once = false
+when = ["active:defend_gas_n_gulp", "raid_timer>=9"]
+text = "@warn Too late. Your phone buzzes."
+effects = ["reset:defend_gas_n_gulp", "unset:raid_on", "raid_timer=0", "disown:gas_n_gulp", "text:benny|They cleaned out the Gas 'n' Gulp. It's theirs now, boss. We can buy it back. It'll cost us.", "news:Gas 'n' Gulp robbed again; clerk Marty 'not even surprised anymore'"]
+
+# ---------------------------------------------------------------- Bait & Switch
+
+[[mission]]
+id = "defend_bait_shop"
+act = 2
+repeatable = true
+title = "Defend the Bait & Switch"
+summary = "BENNY: Boss! The Swamp Kings are hitting the Bait & Switch! Get over here before they clean us out!"
+steps = ["Get to the Bait & Switch and fight off the Swamp Kings before they clean it out."]
+reward = "+5 REP. the Bait & Switch is safe."
+
+[[event]]
+id = "raid_bait_shop"
+on = "tick"
+when = ["owns:bait_shop", "!flag:raid_on", "day>=3", "!active:big_score", "!room:bait_shop"]
+chance = 2
+effects = ["set:raid_on", "raid_timer=0", "text:benny|BOSS. Swamp Kings at the Bait & Switch. They're going for the live bait. Hurry!!", "start:defend_bait_shop"]
+
+[[action]]
+id = "defend_bait_shop"
+at = ["bait_shop"]
+verbs = ["fight", "defend", "fight off", "chase off", "fight kings", "defend business", "kick out"]
+button = "FIGHT OFF THE SWAMP KINGS"
+when = ["active:defend_bait_shop"]
+priority = 5
+text = "You kick open the Bait & Switch door. The Swamp Kings are stealing every single cricket. You stand in the doorway, silhouetted, holding a fishing rod like a sword. They drop the crickets. The crickets escape. Everyone loses, but you lose least."
+effects = ["complete:defend_bait_shop", "unset:raid_on", "raid_timer=0", "rep+5", "heat+1", "cutscene:raid|Bait & Switch|SAVED"]
+
+[[trigger]]
+id = "lost_bait_shop"
+tick = true
+once = false
+when = ["active:defend_bait_shop", "raid_timer>=9"]
+text = "@warn Too late. Your phone buzzes."
+effects = ["reset:defend_bait_shop", "unset:raid_on", "raid_timer=0", "disown:bait_shop", "text:benny|They cleaned out the Bait & Switch. It's theirs now, boss. We can buy it back. It'll cost us.", "news:Bait & Switch raided; 'thousands of crickets' now at large"]
+
+# ---------------------------------------------------------------- Club Velvet
+
+[[mission]]
+id = "defend_club_velvet"
+act = 2
+repeatable = true
+title = "Defend Club Velvet"
+summary = "BENNY: Boss! The Swamp Kings are hitting Club Velvet! Get over here before they clean us out!"
+steps = ["Get to Club Velvet and fight off the Swamp Kings before they clean it out."]
+reward = "+5 REP. Club Velvet is safe."
+
+[[event]]
+id = "raid_club_velvet"
+on = "tick"
+when = ["owns:club_velvet", "!flag:raid_on", "day>=3", "!active:big_score", "!room:club_velvet"]
+chance = 2
+effects = ["set:raid_on", "raid_timer=0", "text:benny|BOSS. Swamp Kings at Club Velvet. They're going for the bar. Hurry!!", "start:defend_club_velvet"]
+
+[[action]]
+id = "defend_club_velvet"
+at = ["club_velvet"]
+verbs = ["fight", "defend", "fight off", "chase off", "fight kings", "defend business", "kick out"]
+button = "FIGHT OFF THE SWAMP KINGS"
+when = ["active:defend_club_velvet"]
+priority = 5
+text = "You walk through Club Velvet. The Swamp Kings are trying to take the DJ booth. Moose has one in a headlock already. You just stand there and nod, and the rest of them file out past the velvet rope. Moose: 'Boss.' Not 'Romeo.' Boss."
+effects = ["complete:defend_club_velvet", "unset:raid_on", "raid_timer=0", "rep+5", "heat+1", "cutscene:raid|Club Velvet|SAVED"]
+
+[[trigger]]
+id = "lost_club_velvet"
+tick = true
+once = false
+when = ["active:defend_club_velvet", "raid_timer>=9"]
+text = "@warn Too late. Your phone buzzes."
+effects = ["reset:defend_club_velvet", "unset:raid_on", "raid_timer=0", "disown:club_velvet", "text:benny|They cleaned out Club Velvet. It's theirs now, boss. We can buy it back. It'll cost us.", "news:Club Velvet trashed by camo-wearing gang; bouncer 'held off eleven guys'"]

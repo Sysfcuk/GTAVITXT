@@ -21,8 +21,17 @@ A marble plaza between glass towers, with a fountain shaped like a dolphin spitt
 exits = { north = "pratt_tower", west = "police_hq", east = "savings_loan", south = "sunshine_autos" }
 details = { "fountain dolphin" = "A dolphin spitting coins. Mostly pennies. Somebody threw in a wedding ring. You don't take it. You think about it.", "atm machine" = "An old ATM. The screen says INSERT CARD. Beneath, someone has scratched: 'OR A CROWBAR.'" }
 
+[[room.notes]]
+when = ["time:day"]
+text = "@dim Daytime on Banker's Row: suits, lanyards, men saying 'synergy' into earpieces. Everyone is walking fast toward money."
+
+[[room.notes]]
+when = ["time:night"]
+text = "@dim At night Banker's Row is empty glass towers and security guards. Money never sleeps, but it does close at five."
+
 [[room]]
 id = "police_hq"
+indoors = true
 district = "bankers_row"
 name = "Police Headquarters"
 short = "Cops"
@@ -35,6 +44,7 @@ details = { "posters wanted" = "WANTED: a man who robbed a gas station with a ba
 
 [[room]]
 id = "savings_loan"
+indoors = true
 district = "bankers_row"
 name = "Leonida Savings & Loan"
 short = "Bank"
@@ -45,8 +55,13 @@ A grand old bank with columns, velvet ropes and a vault door the size of a garag
 exits = { west = "row_plaza" }
 details = { "vault door" = "A massive vault door, wide open. Inside: nothing. A single paperclip. Who would rob this place? (Ominous music.)", "tellers glass" = "The tellers look like they've been robbed so many times it's a hobby." }
 
+[[room.notes]]
+when = ["flag:act3"]
+text = "@dim Somebody has drawn a lipstick heart on the inside of the vault door. Under it, in the same lipstick: 'nothing in here, babe.'"
+
 [[room]]
 id = "pratt_tower"
+indoors = true
 district = "bankers_row"
 name = "Pratt Tower"
 short = "Tower"
@@ -60,6 +75,7 @@ details = { "statue gold pratt" = "A gold Kingsley Pratt pointing at the horizon
 
 [[room]]
 id = "sunshine_autos"
+indoors = true
 district = "bankers_row"
 name = "Sunshine Autos"
 short = "Autos"

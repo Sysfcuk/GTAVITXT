@@ -21,8 +21,13 @@ A two-lane road across an ocean of sawgrass, straight as a ruler, hot as a skill
 exits = { west = "bait_shop", east = "earl_trailer", south = "airboat_dock" }
 details = { "grass sawgrass" = "Sawgrass, as far as you can see. Actual grass. You could touch it. Some people say that helps.", "billboard lawyer gator" = "HURT? CALL GATOR GREG. He has the head of a gator. It's a costume. You're pretty sure it's a costume." }
 
+[[room.notes]]
+when = ["time:night"]
+text = "@dim At night the Glades are LOUD: frogs, bugs, something big splashing out there. Every pair of eyes in the dark is a gator. Probably."
+
 [[room]]
 id = "bait_shop"
+indoors = true
 district = "palmetto_glades"
 name = "Bait & Switch"
 short = "Bait"
@@ -35,6 +40,7 @@ details = { "chow gator" = "GATOR CHOW: 'They'll follow you anywhere.' $20 a bag
 
 [[room]]
 id = "earl_trailer"
+indoors = true
 district = "palmetto_glades"
 name = "Earl's Trailer"
 short = "Earl"
