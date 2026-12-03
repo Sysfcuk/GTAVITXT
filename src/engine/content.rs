@@ -63,6 +63,24 @@ pub struct File {
     pub choice: Vec<Choice>,
     #[serde(default)]
     pub ending: Vec<Ending>,
+    /// Extra lines for an NPC defined in another file (side stories).
+    #[serde(default)]
+    pub dialogue: Vec<Dialogue>,
+}
+
+/// Talk lines added to an existing NPC from another file. They are checked
+/// before the NPC's own lines, in file order.
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct Dialogue {
+    pub npc: String,
+    #[serde(default)]
+    pub when: Vec<String>,
+    pub text: Text,
+    #[serde(default)]
+    pub effects: Vec<String>,
+    #[serde(default)]
+    pub once: bool,
 }
 
 /// Global settings. Exactly one file must define `[game]`.
@@ -230,6 +248,9 @@ pub struct Item {
     /// The line shown when it is lying in a room.
     #[serde(default)]
     pub here: String,
+    /// Where it starts, if not listed in a room's `items` (handy for side stories).
+    #[serde(default)]
+    pub room: String,
     /// Can't be picked up (scenery you can still examine).
     #[serde(default)]
     pub fixed: bool,

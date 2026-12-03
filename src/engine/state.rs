@@ -42,7 +42,8 @@ pub struct State {
 
 impl State {
     pub fn new(w: &World) -> State {
-        let mut items = vec![Loc::Gone; w.items.len()];
+        let mut items: Vec<Loc> =
+            w.items.iter().map(|it| w.find("room", &it.room).map(Loc::Room).unwrap_or(Loc::Gone)).collect();
         for (ri, r) in w.rooms.iter().enumerate() {
             for id in &r.items {
                 if let Some(i) = w.find("item", id) {

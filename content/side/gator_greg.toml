@@ -1,0 +1,72 @@
+# SIDE STORY: Gator Greg v. Pelican. A personal injury lawyer in a gator
+# suit wants to sue a bird. The bird has better representation.
+
+[[npc]]
+id = "greg"
+name = "Gator Greg"
+words = ["greg", "gator", "lawyer", "attorney", "costume"]
+moves = [{ room = "row_plaza", when = ["flag:act2"] }]
+here = "A MAN IN A FULL ALLIGATOR COSTUME and a three-piece suit hands out business cards to people who are actively walking away: GATOR GREG, ATTORNEY AT LAW."
+desc = "Gator Greg, from the billboards. The costume head is under his arm. His real head looks exactly like the costume head. You're not sure which came first."
+
+[[npc.talk]]
+when = ["!started:pelican_case"]
+text = '''
+GATOR GREG: HURT? CALL GATOR GREG! ...You're not hurt. Damn.
+GATOR GREG: Listen. I need a win. I haven't had a case in eleven months. So I'm taking my own case. A pelican on Pelican Pier stole my Cuban sandwich. Took it right out of my claws.
+GATOR GREG: I'm suing. I need evidence. A photo of the defendant. And a witness. Old fisherman on the pier sees everything. Go. Justice waits for no bird.
+'''
+effects = ["start:pelican_case"]
+
+[[npc.talk]]
+when = ["mission:pelican_case=3"]
+text = '''
+GATOR GREG: The photo! The statement! We're going to court. Right now. Here. The fountain is the court. I'm the judge. Conflict of interest? Never heard of it.
+@dim A crowd gathers. A pelican lands on the edge of the fountain, uninvited. It is, apparently, representing itself.
+GATOR GREG: Your Honor, which is me, the defendant stole my sandwich!
+@dim The pelican stares at the jury, which is three tourists and a pigeon. It opens its beak. It closes its beak. It is the most compelling closing argument anyone has ever seen.
+GATOR GREG: ...The court finds for the pelican. Damn it. DAMN it. The pelican is awarded my other sandwich.
+@dim Greg presses a damp dollar into your hand. "Your cut. Thirty-three percent. Of my... of the... look, just take it."
+'''
+effects = ["complete:pelican_case", "cash+1"]
+
+[[npc.talk]]
+when = ["active:pelican_case"]
+text = "GATOR GREG: Photo of the pelican. Statement from the fisherman. Pelican Pier. Chop chop. That's a gator noise. Chop chop."
+
+[[npc.talk]]
+text = [
+    "GATOR GREG: The appeal is in the works. Pelicans can't read. That's my angle.",
+    "GATOR GREG: Hurt? Call Gator Greg! Not hurt? Call anyway. I'm lonely.",
+]
+
+[[dialogue]]
+npc = "old_salt"
+when = ["mission:pelican_case=2"]
+text = '''
+OLD SALT: The sandwich thing? Aye. I saw it. That pelican's name is Gerald. Gerald has taken sixty sandwiches off this pier. Sixty-one, countin' mine.
+OLD SALT: Tell the gator man I'll testify. Tell him Gerald's lawyer is better than him. Gerald doesn't have a lawyer. Gerald IS the lawyer.
+'''
+effects = ["advance:pelican_case"]
+
+[[action]]
+id = "photograph_pelican"
+at = ["pelican_pier"]
+verbs = ["photograph pelican", "photo pelican", "take photo", "snap pelican", "picture pelican", "take picture"]
+button = "PHOTOGRAPH THE PELICAN"
+when = ["mission:pelican_case=1"]
+text = "You hold up your phone. A pelican on the railing turns to the camera, perfectly lit by the sunset, and poses. Click. It's the best photo you've ever taken. The pelican knows."
+effects = ["advance:pelican_case"]
+
+[[mission]]
+id = "pelican_case"
+act = 0
+title = "Greg v. Pelican"
+summary = "Gator Greg, attorney at law (and alligator), is suing a pelican for sandwich theft. He needs evidence."
+steps = [
+    "Photograph the pelican on Pelican Pier.",
+    "Get a witness statement from Old Salt on Pelican Pier.",
+    "Bring the evidence to Gator Greg at Row Plaza.",
+]
+reward = "$1 (33% of nothing)"
+on_complete = ["news:Pelican wins landmark lawsuit against man in alligator suit; awarded one Cuban sandwich"]

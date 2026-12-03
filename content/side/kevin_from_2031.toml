@@ -1,0 +1,111 @@
+# SIDE STORY: Kevin From 2031. A time traveler on Vice Beach who came back
+# for a reason he won't explain. Goes nowhere. Beautifully.
+
+[[npc]]
+id = "kevin"
+name = "Kevin"
+words = ["kevin", "traveler", "jumpsuit", "silver"]
+moves = [{ room = "the_beach", when = ["day>=2", "!done:kevin_2031"] }]
+here = "A MAN IN A SILVER JUMPSUIT stands knee-deep in the surf, staring intently at a wristwatch that is drawn on in marker."
+desc = "Silver jumpsuit, bowl cut, sunburn in the shape of goggles. His 'wristwatch' says 2031 in Sharpie. He keeps whispering 'not yet, not yet.'"
+
+[[npc.talk]]
+when = ["!started:kevin_2031"]
+text = '''
+KEVIN: You. What year is it? No, don't tell me. Paradoxes. I'm Kevin. I'm from 2031.
+KEVIN: I came back for something important. I can't say what. Okay, I can say it's a video game. I can't say which. Okay, it's the big one. You know the one.
+KEVIN: My time machine needs calibrating. Bring me today's newspaper so I know EXACTLY when I am. The Gas 'n' Gulp has papers.
+'''
+effects = ["start:kevin_2031"]
+
+[[npc.talk]]
+when = ["mission:kevin_2031=1", "item:newspaper"]
+text = '''
+@dim Kevin reads the date. He goes pale under the sunburn.
+KEVIN: No. NO. It hasn't come out yet. I'm too early. I overshot. Do you know how long it is until... no. I can't tell you. You wouldn't survive the information.
+KEVIN: I need a temporal stabilizer to get home. It looks like a lava lamp. Exactly like a lava lamp. Okay, it IS a lava lamp. Pawn shops have them. Pawn shops have everything.
+'''
+effects = ["take:newspaper", "advance:kevin_2031"]
+
+[[npc.talk]]
+when = ["mission:kevin_2031=2", "item:lava_lamp"]
+text = '''
+KEVIN: The stabilizer! Look at it. LOOK at it. The blobs know.
+KEVIN: Meet me in the Pink Flamingo parking lot at midnight. That's when the portal opens. Midnight is, technically, whenever you next go to sleep. Time is weird. Bye.
+@dim He sprints into the ocean holding the lava lamp above the waves like a torch.
+'''
+effects = ["take:lava_lamp", "unset:slept", "advance:kevin_2031"]
+
+[[npc.talk]]
+when = ["mission:kevin_2031=1"]
+text = "KEVIN: Newspaper. Today's. Gas 'n' Gulp. Hurry. Every minute here, I get more nostalgic for the present, which is the past, which is now."
+
+[[npc.talk]]
+when = ["mission:kevin_2031=2"]
+text = "KEVIN: The stabilizer. Lava lamp. Pawn shop. Please. I've been eating sand."
+
+[[npc.talk]]
+text = [
+    "KEVIN: In 2031 everyone has a jetpack. Nobody uses them. Too loud. We mostly walk. Like animals.",
+    "KEVIN: I can't tell you about the future. I will tell you: buy pelican futures. Don't ask.",
+]
+
+[[item]]
+id = "newspaper"
+name = "today's Vice City Herald"
+words = ["newspaper", "paper", "herald"]
+room = "gas_station"
+here = "A stack of today's Vice City Herald sits by the door. HEADLINE: 'LOCAL MAN STILL WAITING.'"
+desc = "VICE CITY HERALD. HEADLINE: 'LOCAL MAN STILL WAITING.' The article is just the word 'waiting' printed nine hundred times."
+take_when = ["started:kevin_2031"]
+take_fail = "You don't need a newspaper. You get your news from fan accounts, like an adult."
+take_text = "You take a newspaper. Marty shouts 'that's a dollar!' and then forgets about it in real time."
+
+[[item]]
+id = "lava_lamp"
+name = "a lava lamp (temporal stabilizer)"
+words = ["lava", "lamp", "stabilizer"]
+desc = "A pink lava lamp. The blobs rise and fall. Kevin says they know things. They might."
+
+[[item]]
+id = "future_coin"
+name = "a coin from 2031"
+words = ["coin", "2031", "future"]
+desc = '''
+A coin, slightly warm. One side says 2031. The other side shows a man with a bowl cut giving a thumbs-up. Below him, tiny letters: "WORTH IT."
+@dim It is not legal tender. You will keep it forever.
+'''
+
+[[action]]
+id = "buy_lava_lamp"
+at = ["pawn_shop"]
+verbs = ["buy lava lamp", "buy lamp", "buy stabilizer", "buy lava"]
+button = "BUY LAVA LAMP ($15)"
+when = ["mission:kevin_2031=2", "!item:lava_lamp", "cash>=15"]
+text = "ABUELA ROSA: The lava lamp? For a time traveler? ...Silver jumpsuit? Kevin. Ay. He was here in 1987 too. Fifteen dollars."
+effects = ["cash-15", "give:lava_lamp"]
+
+[[mission]]
+id = "kevin_2031"
+act = 0
+title = "Kevin From 2031"
+summary = "A man in a silver jumpsuit on Vice Beach says he's from the future. He needs help getting home."
+steps = [
+    "Bring Kevin today's newspaper (the Gas 'n' Gulp sells them).",
+    "Get Kevin a 'temporal stabilizer' (a lava lamp; try the Lucky Pawn).",
+    "Sleep, then meet Kevin in the Pink Flamingo parking lot at 'midnight'.",
+]
+reward = "A coin from 2031. Worthless. Priceless."
+
+[[trigger]]
+id = "kevin_portal"
+when = ["mission:kevin_2031=3", "flag:slept", "room:motel_lot"]
+text = '''
+The parking lot is empty. The VACANCY sign buzzes.
+In the space where the dentist's Stallion used to be: two scorch marks, still smoking, in the shape of tires. A sound like a dial-up modem fading into the distance.
+Under a dead palm frond, a note in Sharpie:
+@lucia "IT CAME OUT. IT WAS EVERYTHING. DON'T WORRY ABOUT THE WAITING. - K"
+@lucia "P.S. YOU'RE NOT IN IT."
+@dim Taped to the note: a coin, slightly warm.
+'''
+effects = ["give:future_coin", "complete:kevin_2031", "fx:flash"]

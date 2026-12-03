@@ -690,7 +690,8 @@ impl Engine {
 
     fn take(&mut self, rest: &[String]) {
         let here = Loc::Room(self.s.room);
-        let Some(i) = self.find_item(rest, &[here, Loc::Carried]) else {
+        // Prefer something lying here over something you already carry.
+        let Some(i) = self.find_item(rest, &[here]).or_else(|| self.find_item(rest, &[Loc::Carried])) else {
             return self.line(if rest.is_empty() { "Take what?" } else { "You don't see that here." }, Style::Dim);
         };
         let it = self.w.items[i].clone();
@@ -802,7 +803,8 @@ impl Engine {
             if p >= 1 && p <= m.steps.len() {
                 any = true;
                 let (title, step, act) = (m.title.clone(), m.steps[p - 1].clone(), m.act);
-                self.line(format!("> {} (Act {})", title, act), Style::Lucia);
+                let tag = if act == 0 { "Side story".to_string() } else { format!("Act {act}") };
+                self.line(format!("> {} ({})", title, tag), Style::Lucia);
                 self.line(format!("  {step}"), Style::Normal);
             }
         }
@@ -1081,7 +1083,8 @@ impl Engine {
     fn announce_mission(&mut self, m: usize) {
         let mi = self.w.missions[m].clone();
         self.blank();
-        self.line(format!("NEW JOB: {}", mi.title.to_uppercase()), Style::Title);
+        let kind = if mi.act == 0 { "SIDE STORY" } else { "NEW JOB" };
+        self.line(format!("{kind}: {}", mi.title.to_uppercase()), Style::Title);
         self.print(&mi.summary, Style::Normal);
         self.line(format!("Objective: {}", mi.steps[0]), Style::Lucia);
     }
@@ -1089,7 +1092,8 @@ impl Engine {
     fn complete_mission(&mut self, m: usize) {
         let mi = self.w.missions[m].clone();
         self.blank();
-        self.line(format!("JOB DONE: {}", mi.title.to_uppercase()), Style::Good);
+        let kind = if mi.act == 0 { "STORY'S END" } else { "JOB DONE" };
+        self.line(format!("{kind}: {}", mi.title.to_uppercase()), Style::Good);
         if !mi.reward.is_empty() {
             self.print(&mi.reward, Style::Good);
         }

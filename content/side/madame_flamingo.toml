@@ -1,0 +1,84 @@
+# SIDE STORY: Madame Flamingo. A psychic on the Neon Mile, a stolen crystal
+# ball, a raccoon with a hot dog habit, and a fortune that's almost useful.
+
+[[npc]]
+id = "madame"
+name = "Madame Flamingo"
+words = ["madame", "flamingo", "psychic", "fortune", "teller"]
+moves = [{ room = "neon_mile", when = ["flag:has_car"] }]
+here = "MADAME FLAMINGO sits in a pink booth under a sign: FORTUNES $40. AURAS $20. VIBES: FREE. Her crystal ball stand is empty."
+desc = "Turban, feather boa, eleven rings, one glass eye that she swears can see 'the in-between.' The other eye can see your wallet."
+
+[[npc.talk]]
+when = ["!started:crystal_ball"]
+text = '''
+MADAME FLAMINGO: Ahh. You. I have been expecting you. I see... a woman. Hoop earrings. Pink. Leaving a bank.
+MADAME FLAMINGO: You already know this. Everyone knows this. It was on the news.
+MADAME FLAMINGO: My crystal ball was stolen. By a raccoon. Behind a motel in Flamingo Heights. He has a gambling problem. Bring it back and I will read your TRUE future. Free.
+'''
+effects = ["start:crystal_ball"]
+
+[[npc.talk]]
+when = ["item:crystal_ball"]
+text = '''
+@dim Madame Flamingo wipes raccoon grease off the ball with her boa and stares into it. The neon dims. A siren wails somewhere. Possibly on cue.
+MADAME FLAMINGO: I see... a vault. Gold. Pink light, everywhere. And two shadows. They are there before you. They are always there before you.
+MADAME FLAMINGO: I see you making a choice. A big one. Oh. Ohh, that's a bad one. No, wait, that's fine. No. It's bad. Hm. Hard to tell, the raccoon licked it.
+MADAME FLAMINGO: One more thing. She will ask you a question. Four words. You will not have a good answer.
+'''
+effects = ["take:crystal_ball", "complete:crystal_ball", "notice+2"]
+
+[[npc.talk]]
+when = ["active:crystal_ball"]
+text = "MADAME FLAMINGO: The raccoon. Back alley. Behind the Pink Flamingo. He will not give it up for nothing. Nobody in this city does anything for nothing. Especially raccoons."
+
+[[npc.talk]]
+text = [
+    "MADAME FLAMINGO: Your aura today is... beige. Ooh. Rough.",
+    "MADAME FLAMINGO: I see a man in a silver jumpsuit. He is lying about something. Or nothing. Or the year.",
+    "MADAME FLAMINGO: Lucky numbers: 6. Also 6. Unlucky number: also 6. It's a complicated number.",
+    "MADAME FLAMINGO: The cards say you will meet a tall stranger. The cards say this to everyone. The cards are lazy.",
+]
+
+[[item]]
+id = "hot_dog"
+name = "a Gas 'n' Gulp hot dog"
+words = ["hot", "dog", "hotdog"]
+desc = "It has been rolling since before you were born. It is less a food and more a historical artifact."
+
+[[item]]
+id = "crystal_ball"
+name = "Madame Flamingo's crystal ball"
+words = ["crystal", "ball", "orb"]
+desc = "A glass ball, slightly greasy, with tiny paw prints. When you look into it, you see your own face, distorted. That's about it. Honestly, that's enough."
+
+[[mission]]
+id = "crystal_ball"
+act = 0
+title = "The Raccoon Job"
+summary = "Madame Flamingo, psychic of the Neon Mile, wants her crystal ball back from the raccoon who stole it."
+steps = [
+    "Get the crystal ball back from the raccoon in the alley behind the Pink Flamingo. (He's not giving it away for nothing.)",
+    "Return the crystal ball to Madame Flamingo on the Neon Mile.",
+]
+reward = "Your fortune. Sort of."
+
+[[action]]
+id = "raccoon_trade"
+at = ["back_alley"]
+verbs = ["give hot dog", "give dog", "feed raccoon", "trade raccoon", "give raccoon", "offer hot dog", "throw hot dog"]
+button = "OFFER THE RACCOON A HOT DOG"
+when = ["active:crystal_ball", "item:hot_dog", "!item:crystal_ball"]
+text = '''
+You hold out the hot dog. The raccoon considers it. He considers you. He looks deep into your eyes, the way only a creature with a gambling problem can.
+He takes the hot dog. He rolls a crystal ball out from behind the dumpster with one tiny foot. A deal is a deal.
+@dim The raccoon eats the hot dog in one bite and stares at you as if to say: we are even. We will never be even.
+'''
+effects = ["take:hot_dog", "give:crystal_ball", "advance:crystal_ball"]
+
+[[action]]
+id = "raccoon_refuse"
+at = ["back_alley"]
+verbs = ["take ball", "take crystal", "grab ball", "steal ball", "get ball", "fight raccoon", "talk raccoon", "ask raccoon"]
+when = ["active:crystal_ball", "!item:crystal_ball"]
+text = "The raccoon is sitting on a crystal ball like a dragon on gold. You reach for it. He hisses with the fury of a thousand dumpsters. He is not giving it up for nothing. What do raccoons want? (Something from the Gas 'n' Gulp roller grill, maybe.)"

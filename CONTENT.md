@@ -29,6 +29,7 @@ content/
   story/act2.toml              crew, Act II missions
   story/act3.toml              Act III missions, the finale choice
   story/endings.toml           every ending
+  side/*.toml                  eccentric strangers and their side stories, one per file
 ```
 
 This layout is a convention, not a rule. Organize however you like.
@@ -143,6 +144,7 @@ words = ["banana", "fruit"]
 here = "On a dumpster: a single perfect banana."   # shown in the room
 desc = "..."                                        # EXAMINE text
 take_when = []                                      # optional gate
+room = "gas_station"                                # optional: start here (instead of a room's `items`)
 take_text = "You take the banana."
 
 [[npc]]
@@ -160,6 +162,27 @@ text = "EARL: They stole my gator!"
 effects = ["start:gator_bait"]
 once = false          # true: only ever said once
 ```
+
+### Side stories
+
+A side story is a self-contained file in `content/side/`. A typical one has:
+- an eccentric NPC, with `moves` so they only turn up when the time is right;
+- a mission with `act = 0`. The journal shows it as a "Side story", and it
+  ends with "STORY'S END" rather than "JOB DONE";
+- items that place themselves with `room = "..."`;
+- `[[dialogue]]` entries that add lines to characters from other files:
+
+```toml
+[[dialogue]]
+npc = "rosa"                    # defined in districts/1_flamingo_heights.toml
+when = ["active:mango_network", "item:mangoes", "!flag:mango_rosa"]
+text = "ABUELA ROSA: Thirty years he sends me mangoes."
+effects = ["set:mango_rosa"]
+```
+
+Dialogue entries are checked before the NPC's own lines, so give them
+conditions narrow enough not to block the main story. Deleting a side-story
+file removes the whole story cleanly.
 
 ### Actions: anything the player can type
 

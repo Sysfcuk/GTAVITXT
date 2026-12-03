@@ -41,6 +41,7 @@ impl World {
     /// Parse and merge `(path, toml)` files. Errors name the file and problem.
     pub fn load(files: &[(&str, &str)]) -> Result<World, String> {
         let mut w = World::default();
+        let mut extra: Vec<Dialogue> = Vec::new();
         for (path, src) in files {
             let f: File = toml::from_str(src).map_err(|e| format!("{path}: {e}"))?;
             if let Some(g) = f.game {
@@ -62,6 +63,16 @@ impl World {
             w.triggers.extend(f.trigger);
             w.choices.extend(f.choice);
             w.endings.extend(f.ending);
+            extra.extend(f.dialogue);
+        }
+        let mut inserted: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        for d in extra {
+            let Some(n) = w.npcs.iter_mut().find(|n| n.id == d.npc) else {
+                return Err(format!("dialogue: unknown npc `{}`", d.npc));
+            };
+            let at = inserted.entry(d.npc.clone()).or_insert(0);
+            n.talk.insert(*at, Talk { when: d.when, text: d.text, effects: d.effects, once: d.once });
+            *at += 1;
         }
         if w.game.is_none() {
             return Err("no file defines [game]".into());
@@ -225,6 +236,11 @@ impl World {
             }
             for i in &r.items {
                 need(&mut errs, "item", i, &ctx);
+            }
+        }
+        for i in &self.items {
+            if !i.room.is_empty() {
+                need(&mut errs, "room", &i.room, &format!("item {}", i.id));
             }
         }
         for n in &self.npcs {

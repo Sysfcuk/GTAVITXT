@@ -17,6 +17,13 @@ Three acts across six districts:
 
 Ten endings. Lucia's Notice, the pink bar, decides which ones you can reach.
 
+Along the way, eccentric strangers offer side stories that go nowhere,
+gloriously:
+- a time traveler from 2031;
+- a psychic whose crystal ball was stolen by a raccoon;
+- a lawyer in a gator suit suing a pelican;
+- a mango vendor with a mysterious delivery network.
+
 Not affiliated with Rockstar Games.
 
 ## Play

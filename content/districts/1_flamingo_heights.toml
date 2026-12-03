@@ -63,7 +63,6 @@ desc = '''
 The main drag of Flamingo Heights: palm trees, payday loans and a man selling mangoes from a shopping cart. The Lucky Pawn is north. The Gas 'n' Gulp glows to the south. Suds City Laundromat is east. The motel lot is west.
 '''
 exits = { north = "pawn_shop", south = "gas_station", east = "laundromat", west = "motel_lot" }
-details = { "mango man mangoes cart" = "He nods at you. 'Mango?' You decline. He seems to respect that." }
 
 [[room]]
 id = "pawn_shop"
@@ -282,7 +281,7 @@ text = [
     "You sleep like a man with a plan. The AC rattles a lullaby. The heat dies down outside.",
     "You lie down. The flamingo painting watches you. You sleep anyway. New day, clean slate.",
 ]
-effects = ["day+1", "heat=0", "payday", "unset:raced_today", "unset:atm_today", "unset:posted_today"]
+effects = ["day+1", "heat=0", "payday", "set:slept", "unset:raced_today", "unset:atm_today", "unset:posted_today"]
 
 [[action]]
 id = "post"
@@ -320,9 +319,9 @@ effects = ["cash-10", "give:slim_jim"]
 id = "buy_snack"
 at = ["gas_station"]
 verbs = ["buy hot dog", "buy hotdog", "buy snack", "buy drink", "buy energy"]
-when = ["cash>=3"]
-text = "You buy a hot dog from the roller. It tastes like a hot dog that has been through a lot. You both have."
-effects = ["cash-3"]
+when = ["cash>=3", "!item:hot_dog"]
+text = "You buy a hot dog from the roller. It has been through a lot. You both have. You decide to save it for later, which is how you know you've grown."
+effects = ["cash-3", "give:hot_dog"]
 
 [[action]]
 id = "rob_gas"

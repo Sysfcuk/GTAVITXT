@@ -1,0 +1,107 @@
+# SIDE STORY: The Mango Network. The mango man on Flamingo Avenue needs three
+# deliveries made. Everyone has a theory about what the mangoes mean.
+
+[[npc]]
+id = "mango_man"
+name = "the Mango Man"
+words = ["mango", "man", "seller", "vendor", "cart"]
+room = "flamingo_ave"
+here = "THE MANGO MAN stands by his shopping cart of mangoes, watching the street the way a hawk watches a field."
+desc = "Seventies, guayabera shirt, sunglasses he never takes off, a toothpick he never stops moving. He has sold mangoes on this corner for thirty years. Nobody has ever seen him buy mangoes."
+
+[[npc.talk]]
+when = ["flag:has_car", "!started:mango_network"]
+text = '''
+THE MANGO MAN: You have a car now. I see things. I need deliveries.
+THE MANGO MAN: Three mangoes. Three people. Abuela Rosa at the Lucky Pawn. Captain Pete at the harbor in Port Gator. Earl, out in the Glades.
+THE MANGO MAN: Don't eat them. Don't ask questions. Don't look at them too long.
+@dim He hands you a paper bag. It is very heavy for three mangoes. No, it's just three mangoes.
+'''
+effects = ["start:mango_network", "give:mangoes"]
+
+[[npc.talk]]
+when = ["mission:mango_network=2"]
+text = '''
+THE MANGO MAN: All three? Good. Sit. You want to know what it means. The code. The network.
+@dim He leans in close. He takes off his sunglasses for the first time in thirty years.
+THE MANGO MAN: There is no network. There is no code. I just think everyone should have a mango. Life is hard. Mangoes are good.
+THE MANGO MAN: Pete thinks I'm CIA. Rosa thinks I'm her ex-husband. Earl thinks I'm God. Let them. Here. One for you.
+'''
+effects = ["complete:mango_network", "give:last_mango", "rep+3"]
+
+[[npc.talk]]
+when = ["active:mango_network"]
+text = "THE MANGO MAN: Rosa. Pete. Earl. One each. Go. The mangoes are not getting any younger. Neither are you."
+
+[[npc.talk]]
+text = [
+    "THE MANGO MAN: Mango?",
+    "THE MANGO MAN: (silently offers you a mango. You decline. He nods, as if you passed a test.)",
+    "THE MANGO MAN: Thirty years on this corner. I have seen everything. Most of it was a man fighting a pelican.",
+]
+
+[[item]]
+id = "mangoes"
+name = "a bag of mangoes"
+words = ["mangoes", "mango", "bag"]
+desc = "Three ripe mangoes in a paper bag. No notes. No code. You checked. You checked twice."
+
+[[item]]
+id = "last_mango"
+name = "the last mango"
+words = ["mango", "last"]
+desc = "A perfect mango. The Mango Man's gift. You could eat it. You could also keep it forever. You're a man who keeps newspaper photos, so."
+
+[[action]]
+id = "eat_mango"
+verbs = ["eat mango", "eat last mango"]
+when = ["item:last_mango"]
+text = "You eat the mango on the curb with juice running down your arm. It's the best thing that's happened to you in Vice City. You don't think about Lucia once. Twice, actually. But only twice."
+effects = ["take:last_mango"]
+
+[[dialogue]]
+npc = "rosa"
+when = ["active:mango_network", "item:mangoes", "!flag:mango_rosa"]
+text = '''
+@dim You hand Abuela Rosa a mango. She stares at it a long time.
+ABUELA ROSA: Thirty years. Thirty years he sends me mangoes. Never a card. Never a word. Just mangoes.
+ABUELA ROSA: ...Tell him I said they were too ripe. Tell him exactly that. He'll know.
+'''
+effects = ["set:mango_rosa"]
+
+[[dialogue]]
+npc = "pete"
+when = ["active:mango_network", "item:mangoes", "!flag:mango_pete"]
+text = '''
+@dim You hand Captain Pete a mango. He goes very still. He looks left. He looks right.
+CAPTAIN PETE: ...The mango has landed. Understood. Tell him the eagle flies at noon.
+YOU: What eagle?
+CAPTAIN PETE: I don't know, son. I've been sayin' that for thirty years. Nobody's ever told me what it means.
+'''
+effects = ["set:mango_pete"]
+
+[[dialogue]]
+npc = "earl"
+when = ["active:mango_network", "item:mangoes", "!flag:mango_earl"]
+text = '''
+@dim You hand Earl a mango. Earl eats it whole. Skin. Seed. Everything. It takes four minutes. Neither of you speaks.
+EARL: ...He sends one every year on my birthday. Every year. I don't know who he is. I think he might be God, partner. I think God sells mangoes on Flamingo Avenue.
+'''
+effects = ["set:mango_earl"]
+
+[[mission]]
+id = "mango_network"
+act = 0
+title = "The Mango Network"
+summary = "The Mango Man of Flamingo Avenue needs three mangoes delivered. No questions."
+steps = [
+    "Deliver mangoes to Abuela Rosa (Lucky Pawn), Captain Pete (Port Gator harbor) and Earl (Palmetto Glades).",
+    "Report back to the Mango Man on Flamingo Avenue.",
+]
+reward = "The last mango. +3 REP"
+
+[[trigger]]
+id = "mangoes_delivered"
+when = ["mission:mango_network=1", "flag:mango_rosa", "flag:mango_pete", "flag:mango_earl"]
+text = "@dim That's all three mangoes delivered. The Mango Man will want to hear about it."
+effects = ["take:mangoes", "advance:mango_network"]

@@ -214,3 +214,37 @@ fn save_round_trip() {
     assert_eq!(f.save(), s);
     assert!(!f.load("garbage"));
 }
+
+/// The eccentric side stories, played to their (pointless) ends.
+#[test]
+fn side_stories() {
+    let mut e = new();
+    run(&mut e, ACT1);
+    // Kevin From 2031 (appears from day 2) and the Raccoon Job.
+    run(&mut e, &[
+        "s", "s", "talk to kevin", "n", "talk to madame flamingo",
+        "drive to flamingo heights", "s", "take newspaper", "buy hot dog", "n", "w", "w",
+        "offer the raccoon a hot dog", "e", "e", "drive to vice beach", "talk to madame", "s", "talk to kevin", "n",
+        "drive to flamingo heights", "n", "buy lava lamp", "s", "drive to vice beach", "s", "talk to kevin", "n",
+        "drive to flamingo heights", "w", "n", "sleep", "s",
+    ]);
+    assert!(e.check("done:kevin_2031"), "{}", text(&e));
+    assert!(e.check("done:crystal_ball"), "{}", text(&e));
+    assert!(e.check("item:future_coin"));
+    // The Mango Network (Earl's line comes before his gator job).
+    run(&mut e, &[
+        "e", "talk to mango man", "n", "talk to rosa", "s", "drive to port gator", "s", "s", "talk to pete", "n", "n",
+        "drive to palmetto glades", "e", "talk to earl", "w", "drive to flamingo heights", "talk to mango man", "eat mango",
+    ]);
+    assert!(e.check("done:mango_network"), "{}", text(&e));
+    // Greg v. Pelican (Act II).
+    run(&mut e, &["drive to vice beach", "n"]);
+    e.apply("cash+300"); // the side stories cost a little
+    run(&mut e, ACT2);
+    run(&mut e, &[
+        "drive to bankers row", "talk to greg", "drive to vice beach", "s", "e", "photograph the pelican",
+        "talk to old salt", "w", "n", "drive to bankers row", "talk to greg", "journal",
+    ]);
+    assert!(e.check("done:pelican_case"), "{}", text(&e));
+    assert!(text(&e).contains("Side story") || text(&e).contains("Jobs done"));
+}
