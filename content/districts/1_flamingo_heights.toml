@@ -6,6 +6,7 @@ name = "Flamingo Heights"
 tagline = "Pink paint, cheap rent, bad ideas."
 hub = "flamingo_ave"
 words = ["flamingo", "heights", "home", "motel"]
+music = "motel"
 
 # ---------------------------------------------------------------- rooms
 

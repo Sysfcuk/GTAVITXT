@@ -6,6 +6,7 @@ name = "Palmetto Glades"
 tagline = "Two million acres of grass and Florida Men."
 hub = "glades_hwy"
 words = ["palmetto", "glades", "swamp", "everglades"]
+music = "swamp"
 
 [[room]]
 id = "glades_hwy"

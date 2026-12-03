@@ -11,6 +11,11 @@ pub const CUTSCENE_KINDS: &[&str] = &[
     "gift", "style", "deal",
 ];
 
+/// Music moods (played by web/audio.js).
+pub const MUSIC_MOODS: &[&str] = &[
+    "motel", "beach", "club", "port", "swamp", "downtown", "keys", "party", "tension", "ending",
+];
+
 pub const DIRECTIONS: &[&str] = &["north", "south", "east", "west", "up", "down", "in", "out"];
 
 #[derive(Default)]
@@ -202,10 +207,16 @@ impl World {
         }
         for d in &self.districts {
             need(&mut errs, "room", &d.hub, &format!("district {}", d.id));
+            if !d.music.is_empty() && !MUSIC_MOODS.contains(&d.music.as_str()) {
+                errs.push(format!("district {}: unknown music mood `{}`", d.id, d.music));
+            }
         }
         for r in &self.rooms {
             let ctx = format!("room {}", r.id);
             need(&mut errs, "district", &r.district, &ctx);
+            if !r.music.is_empty() && !MUSIC_MOODS.contains(&r.music.as_str()) {
+                errs.push(format!("{ctx}: unknown music mood `{}`", r.music));
+            }
             for (dir, e) in &r.exits {
                 if !DIRECTIONS.contains(&dir.as_str()) {
                     errs.push(format!("{ctx}: unknown direction `{dir}`"));

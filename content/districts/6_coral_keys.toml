@@ -6,6 +6,7 @@ name = "Coral Keys"
 tagline = "Where money goes to tan."
 hub = "causeway"
 words = ["coral", "keys", "island", "islands", "mansion"]
+music = "keys"
 when = ["flag:keys_open"]
 fail = "A guard at the causeway gate looks at your dentist's Stallion and laughs for a full minute. Coral Keys is for people who matter. You'll need a reason to be there."
 
@@ -48,6 +49,7 @@ details = { "gates pineapples gold" = "Gold pineapples. A symbol of hospitality.
 
 [[room]]
 id = "mansion_party"
+music = "party"
 district = "coral_keys"
 name = "Pratt's Party"
 short = "Party"
@@ -61,6 +63,7 @@ details = { "flamingo bow tie" = "A flamingo in a bow tie. It looks at you like 
 
 [[room]]
 id = "vault_hall"
+music = "tension"
 district = "coral_keys"
 name = "The Vault"
 short = "Vault"

@@ -1227,6 +1227,24 @@ impl Engine {
         s
     }
 
+    /// What the soundtrack should play: "mood|heat|notice". The mood comes
+    /// from the room, else its district; choices play "tension", endings "ending".
+    pub fn music(&self) -> String {
+        let r = &self.w.rooms[self.s.room];
+        let mood = match self.s.mode {
+            Mode::Over => "ending",
+            Mode::Choosing(_) => "tension",
+            Mode::Playing if !r.music.is_empty() => &r.music,
+            Mode::Playing => self
+                .w
+                .find("district", &r.district)
+                .map(|d| self.w.districts[d].music.as_str())
+                .unwrap_or(""),
+        };
+        let mood = if mood.is_empty() { "motel" } else { mood };
+        format!("{}|{}|{}", mood, self.stat("heat"), self.stat(&self.w.game().meter))
+    }
+
     /// The exits from here (direction words). Empty outside normal play.
     pub fn exits(&self) -> Vec<String> {
         if self.s.mode != Mode::Playing {

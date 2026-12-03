@@ -6,6 +6,7 @@ name = "Port Gator"
 tagline = "Everything in Leonida comes through here. Twice."
 hub = "dock_road"
 words = ["port", "gator", "docks", "dock", "harbor"]
+music = "port"
 
 [[room]]
 id = "dock_road"

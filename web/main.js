@@ -33,7 +33,19 @@ const main = async () => {
     scenesBtn.classList.toggle('on', scenesOn);
     if (!scenesOn) Cutscenes.clear();
   });
-  Cutscenes.onStart(() => { fx.flash = Math.max(fx.flash, 0.6); });
+  Cutscenes.onStart((kind) => { fx.flash = Math.max(fx.flash, 0.6); Audio80.sting(kind); });
+
+  // ---- sound: browsers only start audio after a tap or key press
+  const soundBtn = document.getElementById('sound');
+  const showSound = () => {
+    soundBtn.classList.toggle('on', Audio80.enabled());
+    soundBtn.innerHTML = Audio80.enabled() ? '&#128266;' : '&#128263;';
+  };
+  showSound();
+  soundBtn.addEventListener('click', () => { Audio80.toggle(); showSound(); });
+  const unlock = () => Audio80.unlock();
+  window.addEventListener('pointerdown', unlock, true);
+  window.addEventListener('keydown', unlock, true);
 
   const css = (rgba) =>
     `rgba(${rgba >>> 24},${(rgba >>> 16) & 255},${(rgba >>> 8) & 255},${(rgba & 255) / 255})`;
@@ -159,7 +171,7 @@ const main = async () => {
   // Keep focus (and the phone keyboard) where it is when tapping buttons.
   document.getElementById('bar').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (Cutscenes.active() && e.target !== scenesBtn) Cutscenes.skip();
+    if (Cutscenes.active() && e.target !== scenesBtn && e.target !== soundBtn) Cutscenes.skip();
   });
 
   wasm.init((Math.random() * 0xffffffff) >>> 0);
@@ -187,6 +199,7 @@ const main = async () => {
       e.preventDefault();
     } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
       wasm.key_char(e.key.codePointAt(0));
+      Audio80.key();
       e.preventDefault();
     }
   });
@@ -241,7 +254,8 @@ const main = async () => {
   });
   canvas.addEventListener('pointercancel', () => { dragY = null; });
 
-  let lastT = 0;
+  let lastT = 0, musicTick = 0;
+  Audio80.set(readOut(wasm.music()));
   const loop = (t) => {
     const dt = Math.min(0.1, (t - (lastT || t)) / 1000);
     lastT = t;
@@ -252,6 +266,8 @@ const main = async () => {
     }
     Cutscenes.draw(ctx, t / 1000, cssW, cssH);
     const ev = wasm.take_fx();
+    Audio80.fx(ev);
+    if ((musicTick = (musicTick + 1) % 15) === 0) Audio80.set(readOut(wasm.music()));
     if (ev & 1) { fx.flash = Math.max(fx.flash, 0.9); fx.love = Math.max(fx.love, 0.5); } // Lucia's notice up
     if (ev & 2) { fx.flash = Math.max(fx.flash, 0.25); }                // moved rooms
     if (ev & 8) { fx.love = 1; fx.flash = 1; }                          // a big Lucia moment

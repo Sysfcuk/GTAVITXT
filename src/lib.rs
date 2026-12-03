@@ -177,6 +177,17 @@ mod wasm {
         with_app(|app| app.game.take_fx())
     }
 
+    /// What the soundtrack should play: "mood|heat|notice".
+    #[no_mangle]
+    pub extern "C" fn music() -> *const u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let s = app.game.music();
+            hand_out(app, s)
+        })
+    }
+
     /// The current game as text, for localStorage.
     #[no_mangle]
     pub extern "C" fn save() -> *const u8 {

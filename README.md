@@ -90,6 +90,18 @@ with a content hash so browsers never mix cached old files with new ones.
   - the party, the vault door and the endings.
 
   Tap or press any key to skip, or turn them off with the clapperboard button.
+* Music: `web/audio.js` is a small Web Audio synth and sequencer that plays
+  original synthwave live:
+  - gated-reverb drums;
+  - a sidechain-pumped bass and detuned saw pads;
+  - arpeggios and a lead line generated per mood.
+
+  Each district or room names a mood in its content file. The music reacts:
+  - heat adds drums, a siren synth and tempo;
+  - Lucia's Notice brightens the pads;
+  - cutscenes and events get stingers.
+
+  The speaker button mutes it.
 * `web/main.js` is otherwise a small shim. It forwards input, provides the
   canvas calls and autosaves to localStorage.
 

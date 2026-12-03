@@ -6,6 +6,7 @@ name = "Vice Beach"
 tagline = "Neon, sand, and men in tank tops."
 hub = "neon_mile"
 words = ["vice", "beach", "neon", "mile", "strip"]
+music = "beach"
 
 # ---------------------------------------------------------------- rooms
 
@@ -24,6 +25,7 @@ details = { "billboard" = "A giant blank billboard: FOR RENT, $500/WEEK. You cou
 
 [[room]]
 id = "club_velvet"
+music = "club"
 district = "vice_beach"
 name = "Club Velvet"
 short = "Club"

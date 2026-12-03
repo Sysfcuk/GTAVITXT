@@ -6,6 +6,7 @@ name = "Banker's Row"
 tagline = "Glass towers, old money, older crimes."
 hub = "row_plaza"
 words = ["bankers", "banker", "row", "downtown", "bank"]
+music = "downtown"
 
 [[room]]
 id = "row_plaza"

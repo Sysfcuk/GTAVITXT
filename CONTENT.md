@@ -281,6 +281,45 @@ To add a new kind:
 2. Add its name to `CUTSCENE_KINDS` in `src/engine/world.rs`, so the validator
    accepts it.
 
+## Music
+
+`web/audio.js` synthesizes the soundtrack live (no audio files). Pick a mood
+for a district and override it for individual rooms:
+
+```toml
+[[district]]
+music = "beach"
+
+[[room]]
+id = "club_velvet"
+music = "club"
+```
+
+| Mood | Feel |
+|---|---|
+| `motel` | Chill: A minor, 90 bpm |
+| `beach` | Bright and driving: lush major sevenths |
+| `club` | Four-on-the-floor, offbeat bass |
+| `port` | Dark D minor |
+| `swamp` | Slow and sparse |
+| `downtown` | 16th-note bass, urgent |
+| `keys` | Lush and rich |
+| `party` | Four-on-the-floor |
+| `tension` | Heartbeat |
+| `ending` | Warm, slow |
+
+A choice always plays `tension`, and a finished game plays `ending`.
+
+The music reacts on its own:
+- Heat 2+ doubles the hi-hats, 3+ adds a distant siren synth, and 4+ pushes
+  the tempo.
+- Lucia's Notice opens the pads' filter, and past 50% it adds sparkle bells.
+- Every cutscene kind has a stinger.
+
+To add a mood:
+1. Add it to `MOODS` in `web/audio.js`.
+2. Add its name to `MUSIC_MOODS` in `src/engine/world.rs`.
+
 ## Saves
 
 The browser autosaves after every command (localStorage). Saves store ids, not

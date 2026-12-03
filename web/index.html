@@ -49,8 +49,8 @@
   #nav button:active { background: rgba(45,226,230,0.35); }
   #nav button:disabled { opacity: 0.25; }
   #nav #kb { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
-  #nav #kb.on, #nav #scenes.on { background: rgba(255,79,163,0.45); }
-  #nav #scenes { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
+  #nav #kb.on, #nav #scenes.on, #nav #sound.on { background: rgba(255,79,163,0.45); }
+  #nav #scenes, #nav #sound { flex: 0 0 52px; color: #ffd6ec; border-color: rgba(255,79,163,0.7); background: rgba(255,79,163,0.12); }
   #kbd {
     position: absolute; left: 0; bottom: 0; width: 1px; height: 1px;
     opacity: 0; border: 0; padding: 0; font-size: 16px; /* 16px stops iOS zooming */
@@ -73,12 +73,14 @@
       <button data-dir="north" aria-label="Go north">&#9650; N</button>
       <button data-dir="south" aria-label="Go south">&#9660; S</button>
       <button data-dir="east" aria-label="Go east">E &#9654;</button>
+      <button id="sound" aria-label="Toggle music and sound" class="on">&#128266;</button>
       <button id="scenes" aria-label="Toggle cutscenes" class="on">&#127916;</button>
       <button id="kb" aria-label="Toggle keyboard">&#9000;</button>
     </div>
   </div>
 </div>
 <div id="err"></div>
+<script src="audio.js"></script>
 <script src="cutscenes.js"></script>
 <script src="main.js"></script>
 </body>

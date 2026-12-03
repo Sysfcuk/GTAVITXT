@@ -143,6 +143,9 @@ pub struct District {
     /// Words that name this district in DRIVE TO ...
     #[serde(default)]
     pub words: Vec<String>,
+    /// Music mood while you're here (see MUSIC_MOODS in world.rs).
+    #[serde(default)]
+    pub music: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -211,6 +214,9 @@ pub struct Room {
     /// Effects the first time you enter.
     #[serde(default)]
     pub first_enter: Vec<String>,
+    /// Overrides the district's music mood.
+    #[serde(default)]
+    pub music: String,
 }
 
 #[derive(Deserialize, Debug, Clone)]
