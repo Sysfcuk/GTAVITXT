@@ -1,7 +1,7 @@
 // Cutscenes for Grand Theft Simp VI: procedural vector art, drawn into the
 // same 2D canvas as the terminal so the CRT shader runs over them too.
-// The Rust game queues scene IDs (see `cut` in src/game.rs); this file only
-// knows how to draw them. Every scene is original art in a generic 80s-neon
+// The game queues scene specs like "mission|Wheels|+$50" (see `cutscene:`
+// effects in content/); this file only knows how to draw them. Every scene is original art in a generic 80s-neon
 // Miami style.
 const Cutscenes = (() => {
   // ------------------------------------------------------------ palette
@@ -441,25 +441,208 @@ const Cutscenes = (() => {
     ocean(c, w, h, hz, t);
   }
 
-  // ------------------------------------------------------------ scenes
-  const ENDINGS = [
-    ['FRIEND-ZONED', 'She gave your roses to Jason.', 'OPERATION FAILED'],
-    ['WENT VIRAL', '40 million views. One skull emoji from HER.', 'OPERATION... SUCCESS?'],
-    ['LUICA', 'Permanent. Like your mistakes.', 'OPERATION FAILED'],
-    ['500 FEET', 'Restraining order: framed, treasured.', 'OPERATION FAILED'],
-    ['HEALED', 'You walked away. Respect.', 'OPERATION ABANDONED (good for you)'],
-    ['GRASS TOUCHER', 'The simp has left your body.', 'OPERATION ABANDONED (good for you)'],
-    ['STILL WAITING', 'Age 81. She never knew.', 'OPERATION FAILED'],
-  ];
+  // ------------------------------------------------------------ backdrops
+  function road(c, w, h, base, t, color = 'rgba(255,79,163,0.5)') {
+    c.fillStyle = INK;
+    c.fillRect(0, base, w, h - base);
+    c.strokeStyle = color;
+    c.setLineDash([24, 18]);
+    c.lineDashOffset = -t * 300;
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, base + (h - base) * 0.45); c.lineTo(w, base + (h - base) * 0.45); c.stroke();
+    c.setLineDash([]);
+  }
 
+  function container(c, x, y, cw, ch, color, label) {
+    c.fillStyle = color;
+    c.fillRect(x, y, cw, ch);
+    c.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let i = 1; i < 8; i++) c.fillRect(x + (cw / 8) * i, y + 3, 2, ch - 6);
+    if (label) {
+      c.font = `900 ${ch * 0.5}px ${TITLE_FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = WHITE;
+      c.fillText(label, x + cw / 2, y + ch / 2);
+    }
+  }
+
+  function crane(c, x, base, hgt, t) {
+    c.strokeStyle = INK; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(x, base); c.lineTo(x, base - hgt); c.lineTo(x + hgt * 0.7, base - hgt); c.stroke();
+    c.lineWidth = 2;
+    const sw = Math.sin(t * 1.2) * 6;
+    c.beginPath(); c.moveTo(x + hgt * 0.5, base - hgt); c.lineTo(x + hgt * 0.5 + sw, base - hgt * 0.45); c.stroke();
+  }
+
+  function grass(c, w, h, top, t, color = '#2f7d32', blade = '#7bd389') {
+    c.fillStyle = color; c.fillRect(0, top, w, h - top);
+    c.strokeStyle = blade; c.lineWidth = 2;
+    for (let x = 0; x < w; x += 7) {
+      c.beginPath(); c.moveTo(x, h); c.lineTo(x + Math.sin(t * 2 + x) * 6, top + ((x * 7) % 30) - 12); c.stroke();
+    }
+  }
+
+  function towers(c, w, base, t) {
+    const r = rng(77);
+    for (let x = -10; x < w; ) {
+      const tw = 40 + r() * 70, th = 120 + r() * 260;
+      c.fillStyle = vgrad(c, 0, base - th, base, [[0, '#1d2b64'], [1, '#0a0f2a']]);
+      c.fillRect(x, base - th, tw, th);
+      c.fillStyle = 'rgba(110,231,255,0.35)';
+      for (let wy = base - th + 10; wy < base - 10; wy += 14)
+        for (let wx = x + 6; wx < x + tw - 8; wx += 12) if (r() > 0.5) c.fillRect(wx, wy, 6, 6);
+      x += tw + 6;
+    }
+  }
+
+  function mansion(c, w, h, base, t) {
+    const mw = Math.min(w * 0.7, 520), mh = mw * 0.32, mx = w / 2 - mw / 2;
+    c.fillStyle = '#f7ecff'; c.fillRect(mx, base - mh, mw, mh);
+    c.fillStyle = '#e3d0f5'; c.fillRect(mx + mw * 0.3, base - mh * 1.45, mw * 0.4, mh * 0.45);
+    for (let i = 0; i < 8; i++) {
+      const on = Math.sin(t * 3 + i * 2) > -0.3;
+      c.fillStyle = on ? 'rgba(255,214,112,0.9)' : 'rgba(255,79,163,0.7)';
+      c.fillRect(mx + mw * (0.06 + i * 0.115), base - mh * 0.75, mw * 0.06, mh * 0.4);
+    }
+    for (let i = 0; i < 6; i++) { c.fillStyle = '#fff'; c.fillRect(mx + mw * (0.31 + i * 0.075), base - mh * 1.45, 4, mh * 0.45); }
+  }
+
+  /** A district's look, for location cards. */
+  function backdrop(c, w, h, t, district) {
+    const d = (district || '').toLowerCase();
+    if (d.includes('beach')) {
+      sunsetScene(c, w, h, t, { horizon: 0.58, city: false, sunR: 0.16, sky: [[0, '#5a189a'], [0.5, '#ff70a6'], [0.7, '#ffd670']] });
+      const sand = h * 0.78;
+      c.fillStyle = vgrad(c, 0, sand, h, [[0, '#f6bd8a'], [1, '#c77d55']]);
+      c.beginPath(); c.moveTo(0, sand + 10);
+      for (let x = 0; x <= w; x += 20) c.lineTo(x, sand + Math.sin(x * 0.02 + t) * 6);
+      c.lineTo(w, h); c.lineTo(0, h); c.fill();
+      palm(c, w * 0.9, h, h * 0.6, t, -0.2);
+      palm(c, w * 0.12, h, h * 0.45, t + 1, 0.2);
+    } else if (d.includes('port')) {
+      sky(c, w, h, [[0, '#0b1a3a'], [0.6, '#5b2a86'], [0.8, '#ff7b54']]);
+      const base = h * 0.72;
+      crane(c, w * 0.15, base, h * 0.5, t);
+      crane(c, w * 0.62, base, h * 0.42, t + 2);
+      const cw = Math.min(110, w * 0.18), chh = cw * 0.36;
+      const cols = ['#c0392b', '#2980b9', '#16a085', '#d35400', '#8e44ad'];
+      for (let i = 0; i < 9; i++) container(c, w * 0.05 + (i % 5) * cw * 1.05, base - chh * (1 + Math.floor(i / 5)), cw, chh, cols[i % 5], i === 7 ? 'VI' : '');
+      ocean(c, w, h, base, t, '#ff7b54');
+    } else if (d.includes('glades')) {
+      sky(c, w, h, [[0, '#ff9a5a'], [0.5, '#ffcf7a'], [0.7, '#c1e1a0']]);
+      sun(c, w * 0.7, h * 0.48, Math.min(w, h) * 0.12, t, ['#fff6b0', '#ff8a5a']);
+      grass(c, w, h, h * 0.62, t, '#476b2f', '#9bc26b');
+      // airboat
+      const bx = w * (0.1 + 0.6 * seq(t, 0.3, 4.5)), by = h * 0.75;
+      c.fillStyle = '#e8e6f2'; c.fillRect(bx - 50, by, 100, 14);
+      c.strokeStyle = INK; c.lineWidth = 3;
+      c.beginPath(); c.arc(bx - 40, by - 18, 18, 0, 7); c.stroke();
+      c.save(); c.translate(bx - 40, by - 18); c.rotate(t * 30); c.fillStyle = INK; c.fillRect(-16, -2, 32, 4); c.restore();
+      figure(c, bx + 10, by, 50, INK, 'stand', t);
+    } else if (d.includes('banker')) {
+      sky(c, w, h, [[0, '#020617'], [0.7, '#1e1b4b'], [1, '#4c1d95']]);
+      stars(c, w, h, t, 51, 40);
+      towers(c, w, h * 0.78, t);
+      road(c, w, h, h * 0.78, t, 'rgba(110,231,255,0.5)');
+    } else if (d.includes('coral')) {
+      sunsetScene(c, w, h, t, { horizon: 0.66, city: false, sunR: 0.13, sky: [[0, '#14062b'], [0.5, '#6d28d9'], [0.68, '#f472b6']] });
+      mansion(c, w, h, h * 0.66, t);
+      palm(c, w * 0.08, h, h * 0.55, t, 0.2);
+      palm(c, w * 0.93, h, h * 0.5, t + 1, -0.2);
+    } else {
+      // Flamingo Heights: motel strip at night
+      sky(c, w, h, [[0, '#05010c'], [0.6, '#2b0b4f'], [0.75, '#6a1b6e']]);
+      stars(c, w, h, t, 21);
+      const base = h * 0.7;
+      skyline(c, w, base, 5, '#0d0320', 0.55, t);
+      flamingo(c, w * 0.2, base - h * 0.25, Math.min(1.6, w / 400));
+      neon(c, 'VACANCY', w * 0.72, base - h * 0.3, Math.min(30, w * 0.05), PINK, t);
+      road(c, w, h, base, t);
+      palm(c, w * 0.94, h, h * 0.5, t, -0.25);
+    }
+  }
+
+  function bigText(c, w, h, t, text, y, color = PINK, at = 0.3) {
+    title(c, text, w / 2, y, fitSize(c, text, w * 0.86, Math.min(80, h * 0.13)), color, INK, seq(t, at, at + 0.7));
+  }
+
+  const ART = {
+    crown(c, w, h, t) {
+      sunsetScene(c, w, h, t, { horizon: 0.7, seed: 31 });
+      const s = Math.min(w, h) * 0.18, x = w / 2, y = h * 0.6;
+      c.fillStyle = GOLD; c.shadowColor = GOLD; c.shadowBlur = 30;
+      c.beginPath();
+      c.moveTo(x - s, y); c.lineTo(x - s, y - s * 0.6); c.lineTo(x - s * 0.5, y - s * 0.25); c.lineTo(x, y - s * 0.8);
+      c.lineTo(x + s * 0.5, y - s * 0.25); c.lineTo(x + s, y - s * 0.6); c.lineTo(x + s, y); c.fill();
+      c.shadowBlur = 0;
+      sparkles(c, w, h, t, 30, 5, GOLD);
+    },
+    sunset(c, w, h, t) {
+      sunsetScene(c, w, h, t, { horizon: 0.68, seed: 33 });
+      palm(c, w * 0.08, h, h * 0.5, t, 0.2);
+      palm(c, w * 0.94, h, h * 0.45, t, -0.2);
+      const bx = w * (0.2 + 0.6 * seq(t, 0, 6.5));
+      c.fillStyle = PINK; c.beginPath(); c.moveTo(bx - 40, h * 0.74); c.lineTo(bx + 50, h * 0.74); c.lineTo(bx + 30, h * 0.77); c.lineTo(bx - 40, h * 0.77); c.fill();
+    },
+    heart(c, w, h, t) {
+      sunsetScene(c, w, h, t, { horizon: 0.7, seed: 35 });
+      heart(c, w / 2, h * 0.6, Math.min(w, h) * 0.12 * (1 + Math.sin(t * 4) * 0.06), PINK, 40);
+      sparkles(c, w, h, t, 24, 8);
+    },
+    phone(c, w, h, t) {
+      c.fillStyle = '#0b0316'; c.fillRect(0, 0, w, h);
+      const pw = Math.min(w * 0.3, h * 0.28), ph = pw * 1.9, px = w / 2 - pw / 2, py = h * 0.42;
+      c.fillStyle = '#222'; c.fillRect(px, py, pw, ph);
+      c.fillStyle = '#e8e6f2'; c.fillRect(px + 8, py + 18, pw - 16, ph - 36);
+      const msgs = ['Heist Squad + That Guy', 'Lucia: lol', 'Jason: 👍', 'You: hey'];
+      c.font = `600 ${Math.max(10, pw * 0.07)}px ${MONO}`; c.textAlign = 'left';
+      msgs.forEach((m, i) => { if (seq(t, 0.5 + i * 0.5, 0.8 + i * 0.5) > 0) { c.fillStyle = i ? '#3a0ca3' : PINK; c.fillText(m, px + 14, py + 40 + i * pw * 0.14); } });
+    },
+    door(c, w, h, t) {
+      c.fillStyle = '#0b0316'; c.fillRect(0, 0, w, h);
+      const red = Math.sin(t * 10) > 0;
+      c.fillStyle = red ? 'rgba(255,0,60,0.18)' : 'rgba(0,120,255,0.18)'; c.fillRect(0, 0, w, h);
+      neon(c, '500 FT', w / 2, h * 0.62, Math.min(70, w * 0.13), red ? HOT : TEAL, t, 'center', false);
+      figure(c, w * 0.2, h * 0.86, Math.min(120, h * 0.2), '#05010a', 'stand', t);
+      figure(c, w * 0.85, h * 0.86, Math.min(120, h * 0.2), '#05010a', 'stand', t, { hair: true });
+    },
+    cuffs(c, w, h, t) {
+      c.fillStyle = '#05010a'; c.fillRect(0, 0, w, h);
+      const red = Math.sin(t * 12) > 0;
+      c.fillStyle = red ? 'rgba(255,0,60,0.3)' : 'rgba(0,120,255,0.3)'; c.fillRect(0, 0, w, h);
+      const s = Math.min(w, h) * 0.08;
+      c.strokeStyle = '#ccc'; c.lineWidth = s * 0.25;
+      c.beginPath(); c.arc(w / 2 - s * 1.2, h * 0.62, s, 0, 7); c.stroke();
+      c.beginPath(); c.arc(w / 2 + s * 1.2, h * 0.62, s, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(w / 2 - s * 0.2, h * 0.62); c.lineTo(w / 2 + s * 0.2, h * 0.62); c.stroke();
+    },
+    grass(c, w, h, t) {
+      sky(c, w, h, [[0, '#2b5876'], [0.6, '#7bd389'], [0.75, '#ffe29a']]);
+      sun(c, w / 2, h * 0.6, Math.min(w, h) * 0.14, t, ['#fff6b0', '#ffb347']);
+      grass(c, w, h, h * 0.66, t);
+    },
+    clock(c, w, h, t) {
+      const cyc = t * 1.5;
+      const dayK = 0.5 + 0.5 * Math.sin(cyc);
+      sky(c, w, h, [[0, `rgb(${20 + dayK * 60},${10 + dayK * 80},${50 + dayK * 120})`], [1, `rgb(${120 + dayK * 120},${60 + dayK * 80},120)`]]);
+      sun(c, w / 2 + Math.cos(cyc) * w * 0.35, h * 0.6 - Math.sin(cyc) * h * 0.35, Math.min(w, h) * 0.08, t);
+      c.fillStyle = '#12051f'; c.fillRect(0, h * 0.7, w, h);
+      const year = 2026 + Math.floor(seq(t, 0.3, 4.5) * 55);
+      neon(c, String(year), w / 2, h * 0.82, Math.min(56, w * 0.12), GOLD, t, 'center', false);
+    },
+  };
+
+  // ------------------------------------------------------------ scenes
+  // Each scene is drawn from a spec "kind|arg|arg..." queued by the game
+  // (see `cutscene:` effects in content/ and src/engine/mod.rs).
   const SCENES = {
-    // Opening titles: sunset skyline, palms, a cruising convertible.
-    1: { dur: 7.5, draw(c, w, h, t) {
-      const pan = ease(seq(t, 0, 7.5));
+    intro: { dur: 8, draw(c, w, h, t) {
+      const pan = ease(seq(t, 0, 8));
       sunsetScene(c, w, h, t, { horizon: 0.64 - pan * 0.04 });
       const hz = h * (0.64 - pan * 0.04);
       const cx = -150 + (w + 300) * seq(t, 1.2, 5.6);
-      car(c, cx, hz + h * 0.06, Math.min(1.4, w / 600));
+      car(c, cx, hz + h * 0.06, Math.min(1.4, w / 600), TEAL);
       palm(c, w * 0.08, h, h * 0.55, t, 0.2);
       palm(c, w * 0.92, h, h * 0.5, t, -0.25);
       palm(c, w * 0.2, h, h * 0.35, t + 2, 0.1);
@@ -470,315 +653,190 @@ const Cutscenes = (() => {
         title(c, 'GRAND THEFT', w / 2, h * 0.36, s1, PINK, INK, k);
         title(c, 'SIMP VI', w / 2, h * 0.36 + s1 * 1.05, s1 * 1.25, TEAL, INK, seq(t, 3.0, 3.8));
       }
-      caption(c, w, h, 'Everyone in Vice City has a plan. Yours is called OPERATION: NOTICE ME.', seq(t, 4.2, 4.8));
+      caption(c, w, h, 'Step 1: become the biggest criminal in Vice City. Step 2: she notices.', seq(t, 4.2, 4.8));
     } },
 
-    2: { dur: 5, draw(c, w, h, t) {
-      sky(c, w, h, [[0, '#05010c'], [0.6, '#2b0b4f'], [0.75, '#6a1b6e']]);
-      stars(c, w, h, t, 21);
-      const base = h * 0.7;
-      skyline(c, w, base, 5, '#0d0320', 0.55, t);
-      neon(c, 'BAR', w * 0.18, base - h * 0.28, Math.min(30, w * 0.05), TEAL, t);
-      neon(c, 'OPEN 24/7', w * 0.78, base - h * 0.34, Math.min(24, w * 0.04), PINK, t + 1);
-      heart(c, w * 0.55, base - h * 0.3, Math.min(40, w * 0.06), HOT, 30);
+    location: { dur: 5, draw(c, w, h, t, [name, card, district]) {
+      backdrop(c, w, h, t, district);
+      if (district) neon(c, district.toUpperCase(), w / 2, h * 0.16, Math.min(26, w * 0.045), TEAL, t);
+      locationCard(c, w, h, t, name || '', card || '');
+    } },
+
+    mission: { dur: 4.5, draw(c, w, h, t, [name, reward]) {
+      c.fillStyle = '#12051f'; c.fillRect(0, 0, w, h);
+      rays(c, w, h, t, 'rgba(255,209,102,0.16)');
+      bigText(c, w, h, t, 'JOB DONE!', h * 0.36, GOLD, 0.1);
+      neon(c, (name || '').toUpperCase(), w / 2, h * 0.5, fitSize(c, (name || '').toUpperCase(), w * 0.8, 34), TEAL, t);
+      if (reward) bonus(c, w, h, t, reward, 1.2, w / 2, h * 0.68);
+      sparkles(c, w, h, t, 20, 4, GOLD);
+    } },
+
+    act: { dur: 5.5, draw(c, w, h, t, [act, name]) {
+      sunsetScene(c, w, h, t, { horizon: 0.7, seed: 17 });
+      c.fillStyle = 'rgba(10,2,20,0.45)'; c.fillRect(0, 0, w, h);
+      neon(c, act || '', w / 2, h * 0.3, Math.min(40, w * 0.07), TEAL, t);
+      bigText(c, w, h, t, name || '', h * 0.5, PINK, 0.8);
+    } },
+
+    news: { dur: 5.5, draw(c, w, h, t, [headline]) {
+      c.fillStyle = '#0a1030'; c.fillRect(0, 0, w, h);
+      towers(c, w, h * 0.7, t);
+      // anchor desk
+      c.fillStyle = '#1e3a8a'; c.fillRect(w * 0.1, h * 0.55, w * 0.8, h * 0.2);
+      figure(c, w * 0.5, h * 0.58, Math.min(150, h * 0.25), '#05010a', 'stand', t);
+      const bar = h * 0.72;
+      c.fillStyle = '#c1121f'; c.fillRect(0, bar, w, h * 0.07);
+      c.fillStyle = WHITE; c.fillRect(0, bar + h * 0.07, w, h * 0.06);
+      c.font = `900 ${Math.min(22, w * 0.04)}px ${TITLE_FONT}`;
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillStyle = WHITE;
+      c.fillText('BREAKING NEWS', w * 0.03, bar + h * 0.035);
+      c.font = `700 ${Math.min(18, w * 0.034)}px ${MONO}`;
       c.fillStyle = '#0a0214';
-      c.fillRect(0, base, w, h - base);
-      c.strokeStyle = 'rgba(255,79,163,0.5)';
-      c.setLineDash([24, 18]);
-      c.lineDashOffset = -t * 300;
-      c.lineWidth = 3;
-      c.beginPath(); c.moveTo(0, base + (h - base) * 0.45); c.lineTo(w, base + (h - base) * 0.45); c.stroke();
-      c.setLineDash([]);
-      const cx = -150 + (w + 300) * seq(t, 0.3, 3.2);
-      car(c, cx, base + (h - base) * 0.38, Math.min(1.3, w / 600), TEAL);
-      // Florida Man vs. alligator
-      const fx = w * 0.62, fy = base + (h - base) * 0.75, bob = Math.sin(t * 9) * 4;
-      c.fillStyle = '#1d4d2b';
-      c.beginPath(); c.ellipse(fx, fy + bob, 46, 10, 0.1 * Math.sin(t * 7), 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.moveTo(fx + 40, fy + bob); c.lineTo(fx + 80, fy - 6 + bob); c.lineTo(fx + 44, fy + 8 + bob); c.fill();
-      figure(c, fx - 30, fy + 8, Math.min(70, h * 0.12), '#05010a', 'stand', t, { armOut: true });
-      palm(c, w * 0.06, h, h * 0.5, t, 0.25);
-      locationCard(c, w, h, t, 'The Vice Strip', 'Everyone here is plotting a heist.');
+      const text = (headline || '').toUpperCase() + '   ***   ';
+      const tw = c.measureText(text).width;
+      const x = w - ((t * 140) % (tw + w));
+      c.fillText(text, x, bar + h * 0.1);
+      c.fillText(text, x + tw, bar + h * 0.1);
+      neon(c, 'LEONIDA NEWS 6', w * 0.5, h * 0.14, Math.min(30, w * 0.055), '#6ee7ff', t);
     } },
 
-    3: { dur: 5, draw(c, w, h, t) {
-      sunsetScene(c, w, h, t, { horizon: 0.55, city: false, sunR: 0.16,
-        sky: [[0, '#5a189a'], [0.5, '#ff70a6'], [0.7, '#ffd670']] });
-      const sand = h * 0.78;
-      c.fillStyle = vgrad(c, 0, sand, h, [[0, '#f6bd8a'], [1, '#c77d55']]);
-      c.beginPath(); c.moveTo(0, sand + 10);
-      for (let x = 0; x <= w; x += 20) c.lineTo(x, sand + Math.sin(x * 0.02 + t) * 6);
-      c.lineTo(w, h); c.lineTo(0, h); c.fill();
-      for (let i = 0; i < 5; i++) {
-        const x = w * (0.3 + i * 0.12);
-        figure(c, x, sand + 18, Math.min(60, h * 0.1), '#2a0a3a', 'stand', t, { armOut: true, hair: i % 2 === 0 });
-        if (Math.sin(t * 4 + i * 1.7) > 0.93) { c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 26, sand - 36, 8, 0, 7); c.fill(); }
-      }
-      palm(c, w * 0.9, h, h * 0.6, t, -0.2);
-      locationCard(c, w, h, t, 'Vice Beach', 'Four hundred influencers. One sunset.');
-    } },
-
-    4: { dur: 4, draw(c, w, h, t) {
-      c.fillStyle = NIGHT; c.fillRect(0, 0, w, h);
-      rays(c, w, h, t);
-      const s = Math.min(w, h) / 260;
-      for (let i = -2; i <= 2; i++) rose(c, w / 2 + i * 22 * s, h * 0.5 - Math.abs(i) * 8 * s, s * 1.1, t * 0.3 + i);
-      c.fillStyle = 'rgba(255,255,255,0.08)';
-      c.beginPath(); c.moveTo(w / 2 - 60 * s, h * 0.55); c.lineTo(w / 2 + 60 * s, h * 0.55);
-      c.lineTo(w / 2 + 20 * s, h * 0.8); c.lineTo(w / 2 - 20 * s, h * 0.8); c.fill();
-      sparkles(c, w, h, t, 30, 9);
-      title(c, 'ROSES ACQUIRED', w / 2, h * 0.19, fitSize(c, 'ROSES ACQUIRED', w * 0.85, 56), PINK, INK, seq(t, 0.3, 1));
-      bonus(c, w, h, t, '+10% SIMP', 1.2, w * 0.8, h * 0.46);
-      caption(c, w, h, '$15. Slightly wilted. Smells faintly of gasoline. Perfect.', seq(t, 1.4, 2));
-    } },
-
-    5: { dur: 4.5, draw(c, w, h, t) {
-      c.fillStyle = '#140a14'; c.fillRect(0, 0, w, h);
-      const ax = w * 0.1, ay = h * 0.38, aw = w * 0.8, ah = h * 0.26;
-      c.fillStyle = vgrad(c, 0, ay, ay + ah, [[0, '#e0a37f'], [1, '#b8775a']]);
-      c.beginPath();
-      if (c.roundRect) c.roundRect(ax, ay, aw, ah, ah / 2); else c.rect(ax, ay, aw, ah);
-      c.fill();
-      const letters = ['L', 'U', '?', '?', 'A'];
-      const size = Math.min(ah * 0.7, aw / 6);
-      c.font = `italic 900 ${size}px ${TITLE_FONT}`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      letters.forEach((ch, i) => {
-        const k = seq(t, 0.4 + i * 0.45, 0.8 + i * 0.45);
-        if (k <= 0) return;
-        const jx = Math.sin(t * 50 + i) * 4, jy = Math.cos(t * 43 + i) * 4;
-        const x = ax + aw * (0.18 + i * 0.16) + jx, y = ay + ah / 2 + jy;
-        c.globalAlpha = k;
-        if (ch === '?') {
-          c.strokeStyle = '#1a1030'; c.lineWidth = 5;
-          c.beginPath();
-          for (let q = 0; q < 8; q++) c.lineTo(x - size * 0.35 + q * size * 0.1, y + Math.sin(q * 2 + t * 30) * size * 0.3);
-          c.stroke();
-        } else {
-          c.fillStyle = '#1a1030';
-          c.fillText(ch, x, y);
-        }
-      });
-      c.globalAlpha = 1;
-      const ni = Math.min(4, Math.floor(seq(t, 0.4, 2.8) * 5));
-      const nx = ax + aw * (0.18 + ni * 0.16) + Math.sin(t * 80) * 6;
-      c.strokeStyle = '#ccc'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(nx, ay - 4); c.lineTo(nx + 40, ay - 120); c.stroke();
-      neon(c, 'BZZZZZ', w * 0.7, h * 0.2, Math.min(40, w * 0.07), TEAL, t * 3, 'center', false);
-      bonus(c, w, h, t, '+20% SIMP', 2.8);
-      caption(c, w, h, "Shaky Dale's hand will not stop trembling. You're SURE it says LUCIA.", seq(t, 1, 1.6));
-    } },
-
-    6: { dur: 6, draw(c, w, h, t) {
-      sunsetScene(c, w, h, t, { horizon: 0.6, city: false, sunR: 0.14 });
-      const py = h * 0.66;
-      c.fillStyle = '#1a0612';
-      c.fillRect(w * 0.35, py, w * 0.65, h * 0.03);
-      for (let x = w * 0.38; x < w; x += w * 0.09) c.fillRect(x, py, 6, h - py);
-      figure(c, w * 0.62, py, Math.min(90, h * 0.15), '#1a0612', 'sit', t);
-      figure(c, w * 0.82, py, Math.min(90, h * 0.15), '#1a0612', 'sit', t);
-      c.strokeStyle = '#1a0612'; c.lineWidth = 2;
-      c.beginPath(); c.moveTo(w * 0.86, py - h * 0.07); c.lineTo(w * 0.97, py - h * 0.2); c.lineTo(w * 0.99, py + h * 0.12); c.stroke();
-      const gx = w * seq(t, 0, 6) * 1.2 - 40, gy = h * 0.25 + Math.sin(t * 2) * 10, fl = Math.sin(t * 8) * 8;
-      c.strokeStyle = '#1a0612'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(gx - 16, gy - fl); c.quadraticCurveTo(gx - 6, gy - 6, gx, gy); c.quadraticCurveTo(gx + 6, gy - 6, gx + 16, gy - fl); c.stroke();
-      const lines = ['Lucia, Lucia, my heart is a ruin-a,', "I'd wait a hundred years for you-a.",
-        'You posted once, my heart did stop,', 'Lucia, Lucia, Lucia, Lucia. (Lucia.)'];
-      const size = Math.max(13, Math.min(22, w / 30));
-      c.font = `italic 600 ${size}px Georgia, serif`;
-      c.textAlign = 'left';
-      lines.forEach((ln, i) => {
-        const k = seq(t, 0.6 + i * 1.1, 1.6 + i * 1.1);
-        const n = Math.floor(ln.length * k);
-        c.fillStyle = WHITE; c.shadowColor = PINK; c.shadowBlur = 10;
-        c.fillText(ln.slice(0, n), w * 0.08, h * 0.16 + i * size * 1.6);
-      });
-      c.shadowBlur = 0;
-      bonus(c, w, h, t, '+15% SIMP', 5);
-    } },
-
-    7: { dur: 4.5, draw(c, w, h, t) {
-      c.fillStyle = '#0c0418'; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(45,226,230,0.25)'; c.lineWidth = 2;
-      for (let y = h * 0.2; y < h * 0.7; y += 26) { c.beginPath(); c.moveTo(w * 0.15, y); c.lineTo(w * 0.85, y); c.stroke(); }
-      neon(c, 'IRON FLAMINGO', w / 2, h * 0.17, Math.min(32, w * 0.06), PINK, t);
-      c.fillStyle = '#1b0b33'; c.fillRect(0, h * 0.78, w, h * 0.22);
-      figure(c, w / 2, h * 0.78, Math.min(200, h * 0.38), '#05010a', 'lift', t);
-      const rep = Math.floor(t * 5 / (Math.PI * 2) * 2 + 0.25);
-      const word = rep % 2 === 0 ? 'LU-' : '-CIA';
-      title(c, word, rep % 2 === 0 ? w * 0.22 : w * 0.78, h * 0.42, Math.min(64, w * 0.11), rep % 2 ? TEAL : PINK, INK, 1);
-      bonus(c, w, h, t, '+10% SIMP', 2.5);
-      caption(c, w, h, "GYM BRO: 'That's the most beautiful set I've ever seen, bro.'", seq(t, 1, 1.6));
-    } },
-
-    8: { dur: 4.5, draw(c, w, h, t) {
-      c.fillStyle = '#07020d'; c.fillRect(0, 0, w, h);
-      const fw = Math.min(w * 0.36, h * 0.28), fh = fw * 1.3, fx = w / 2 - fw / 2, fy = h * 0.27;
-      const hue = (t * 120) % 360;
-      c.strokeStyle = `hsl(${hue},100%,60%)`; c.shadowColor = c.strokeStyle; c.shadowBlur = 30; c.lineWidth = 6;
-      c.strokeRect(fx - 14, fy - 14, fw + 28, fh + 28);
-      c.shadowBlur = 0;
-      c.fillStyle = vgrad(c, 0, fy, fy + fh, [[0, '#ff9ecf'], [1, '#7b2cbf']]);
-      c.fillRect(fx, fy, fw, fh);
-      figure(c, w / 2, fy + fh * 0.98, fh * 0.75, 'rgba(20,0,30,0.85)', 'stand', t, { hair: true });
-      heart(c, w / 2, fy + fh * 0.2, fw * 0.2, '#fff', 25);
-      for (let i = 0; i < 6; i++) {
-        const cx = w / 2 + (i - 2.5) * fw * 0.32, cy = fy + fh + 30;
-        c.fillStyle = '#f2e8cf'; c.fillRect(cx - 6, cy, 12, 34);
-        const fl = 1 + Math.sin(t * 15 + i * 2) * 0.2;
-        c.fillStyle = GOLD; c.shadowColor = '#ff9500'; c.shadowBlur = 20;
-        c.beginPath(); c.ellipse(cx, cy - 8 * fl, 5, 10 * fl, 0, 0, Math.PI * 2); c.fill();
-        c.shadowBlur = 0;
-      }
-      title(c, 'SHRINE COMPLETE', w / 2, h * 0.17, fitSize(c, 'SHRINE COMPLETE', w * 0.85, 48), GOLD, INK, seq(t, 0.4, 1.1));
-      bonus(c, w, h, t, '+15% SIMP', 2.2, w * 0.82, h * 0.48);
-      caption(c, w, h, "MOM (from upstairs): 'WHY DO I SMELL CANDLES?'", seq(t, 1.6, 2.2));
-    } },
-
-    9: { dur: 4.5, draw(c, w, h, t) {
-      c.fillStyle = '#1a0030'; c.fillRect(0, 0, w, h);
-      rays(c, w, h, t, 'rgba(45,226,230,0.16)');
-      const s1 = fitSize(c, 'SIMP LEVEL', w * 0.8, 60);
-      title(c, 'SIMP LEVEL', w / 2, h * 0.3, s1, TEAL, INK, seq(t, 0.1, 0.7));
-      title(c, 'PROFESSIONAL', w / 2, h * 0.3 + s1 * 1.1, fitSize(c, 'PROFESSIONAL', w * 0.9, 70), PINK, INK, seq(t, 0.5, 1.1));
-      for (let i = 0; i < 5; i++) {
-        const k = seq(t, 1.2 + i * 0.25, 1.5 + i * 0.25);
-        const x = w / 2 + (i - 2) * Math.min(70, w * 0.15), y = h * 0.62;
-        heart(c, x, y, Math.min(44, w * 0.09), 'rgba(255,255,255,0.15)', 0);
-        if (k > 0) heart(c, x, y, Math.min(44, w * 0.09) * outBack(k), PINK, 30);
-      }
-      caption(c, w, h, 'NEW OBJECTIVE: Knock on Room 6, Motel Flamingo.', seq(t, 2.6, 3.1), GOLD);
-    } },
-
-    10: { dur: 7, draw(c, w, h, t) {
+    car: { dur: 4.5, draw(c, w, h, t, [name, sub]) {
       c.fillStyle = '#0b0316'; c.fillRect(0, 0, w, h);
-      const dw = Math.min(w * 0.36, h * 0.3), dh = dw * 1.9, dx = w / 2 - dw / 2, dy = h * 0.8 - dh;
-      const open = ease(seq(t, 2.6, 3.8));
-      const glow = c.createRadialGradient(w / 2, dy + dh * 0.6, 10, w / 2, dy + dh * 0.6, dw * 2.2);
-      glow.addColorStop(0, `rgba(255,200,150,${0.9 * open})`);
-      glow.addColorStop(1, 'rgba(255,120,150,0)');
-      c.fillStyle = glow; c.fillRect(0, 0, w, h);
-      c.fillStyle = `rgba(255,214,170,${open})`; c.fillRect(dx, dy, dw, dh);
-      if (open > 0.2) {
-        figure(c, w / 2 + dw * 0.25, dy + dh, dh * 0.45, `rgba(30,10,30,${open})`, 'stand', t);
-        c.globalAlpha = open;
-        c.fillStyle = '#ddd'; c.beginPath(); c.ellipse(w / 2 + dw * 0.25, dy + dh * 0.58, 16, 6, 0, 0, Math.PI * 2); c.fill();
+      rays(c, w, h, t);
+      road(c, w, h, h * 0.7, t);
+      const k = outBack(seq(t, 0.2, 1.2));
+      car(c, w / 2, h * 0.68, Math.min(2.2, w / 360) * k, HOT);
+      bigText(c, w, h, t, (name || 'NEW RIDE').toUpperCase(), h * 0.25, TEAL, 0.6);
+      caption(c, w, h, sub || '', seq(t, 1.4, 2));
+    } },
+
+    robbery: { dur: 4.5, draw(c, w, h, t) {
+      backdrop(c, w, h, t, 'flamingo');
+      c.fillStyle = 'rgba(255,240,180,0.15)'; c.fillRect(0, 0, w, h);
+      // banana held like a pistol
+      const s = Math.min(w, h) / 300;
+      c.save(); c.translate(w * 0.62, h * 0.5); c.rotate(-0.3 + Math.sin(t * 6) * 0.05); c.scale(s, s);
+      c.fillStyle = '#ffe135'; c.strokeStyle = '#5a4500'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(-60, 10); c.quadraticCurveTo(0, -40, 70, 0); c.quadraticCurveTo(0, -10, -60, 10); c.fill(); c.stroke();
+      c.restore();
+      bigText(c, w, h, t, 'STICK UP!', h * 0.28, GOLD, 0.2);
+      bonus(c, w, h, t, '+$150', 1.4, w * 0.3, h * 0.6);
+      caption(c, w, h, "MARTY: 'Is that... a banana?'", seq(t, 1.8, 2.3), GOLD);
+    } },
+
+    busted: { dur: 4.5, draw(c, w, h, t) {
+      ART.cuffs(c, w, h, t);
+      bigText(c, w, h, t, 'BUSTED!', h * 0.32, WHITE, 0.2);
+      caption(c, w, h, 'Five stars. They even sent the guy on the Segway.', seq(t, 1.2, 1.8));
+    } },
+
+    payday: { dur: 3.5, draw(c, w, h, t, [amount]) {
+      c.fillStyle = '#062016'; c.fillRect(0, 0, w, h);
+      const r = rng(9);
+      for (let i = 0; i < 40; i++) {
+        const x = r() * w, sp = 80 + r() * 120, y = ((t * sp + r() * h) % (h + 40)) - 20;
+        c.save(); c.translate(x, y); c.rotate(Math.sin(t * 3 + i) * 0.6);
+        c.fillStyle = '#7cffb2'; c.fillRect(-14, -7, 28, 14);
+        c.fillStyle = '#0a5c36'; c.fillRect(-4, -4, 8, 8);
+        c.restore();
+      }
+      bigText(c, w, h, t, 'PAYDAY', h * 0.4, '#7cffb2', 0.1);
+      bonus(c, w, h, t, amount || '', 0.8, w / 2, h * 0.6);
+    } },
+
+    party: { dur: 5, draw(c, w, h, t) {
+      backdrop(c, w, h, t, 'coral');
+      const r = rng(3);
+      for (let i = 0; i < 6; i++) {
+        const k = seq(t, 0.3 + i * 0.5, 1.3 + i * 0.5);
+        if (k <= 0 || k >= 1) continue;
+        const x = w * (0.15 + r() * 0.7), y = h * (0.15 + r() * 0.25), rad = 60 * ease(k);
+        c.strokeStyle = [PINK, TEAL, GOLD][i % 3]; c.globalAlpha = 1 - k; c.lineWidth = 3;
+        for (let a = 0; a < 12; a++) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad); c.stroke(); }
         c.globalAlpha = 1;
-        const lk = ease(seq(t, 3.2, 4.2));
-        figure(c, w / 2 - dw * 0.08, dy + dh, dh * 0.72 * (0.9 + 0.1 * lk), `rgba(15,0,20,${lk})`, 'stand', t, { hair: true });
       }
-      const doorW = dw * (1 - open);
-      c.fillStyle = '#5b2a86'; c.fillRect(dx, dy, doorW, dh);
-      c.fillStyle = GOLD; if (doorW > 20) c.fillRect(dx + doorW - 16, dy + dh * 0.52, 7, 7);
-      c.strokeStyle = PINK; c.lineWidth = 4; c.shadowColor = PINK; c.shadowBlur = 16;
-      c.strokeRect(dx - 6, dy - 6, dw + 12, dh + 12); c.shadowBlur = 0;
-      if (open < 0.5) neon(c, '6', dx + doorW / 2, dy + dh * 0.18, Math.min(44, dw * 0.3), PINK, t);
-      ['KNOCK', 'KNOCK', 'KNOCK'].forEach((k, i) => {
-        const kk = seq(t, 0.3 + i * 0.6, 0.6 + i * 0.6) * (1 - seq(t, 2.4, 2.7));
-        if (kk > 0) title(c, k, w * (0.2 + i * 0.3), h * (0.18 + (i % 2) * 0.08), Math.min(40, w * 0.08), GOLD, INK, kk);
-      });
-      if (t > 4.4) title(c, 'LUCIA', w / 2, h * 0.16, fitSize(c, 'LUCIA', w * 0.7, Math.min(70, h * 0.11)), HOT, INK, seq(t, 4.4, 5.2));
-      caption(c, w, h, "LUCIA: '...Can I help you?'", seq(t, 5.4, 5.9), PINK);
+      locationCard(c, w, h, t, "Pratt's Party", 'Dress: linen. Morals: optional.');
     } },
 
-    11: { dur: 4.5, draw(c, w, h, t) {
-      sky(c, w, h, [[0, '#04010a'], [1, '#1e0838']]);
-      stars(c, w, h, t, 33);
-      const gy = h * 0.4;
-      c.fillStyle = 'rgba(220,255,250,0.10)'; c.fillRect(w * 0.15, gy, w * 0.7, h * 0.35);
-      c.fillStyle = '#1a1028'; c.fillRect(w * 0.12, gy - 20, w * 0.76, 22);
-      c.fillStyle = vgrad(c, 0, gy, gy + h * 0.35, [[0, 'rgba(200,255,255,0.35)'], [1, 'rgba(200,255,255,0.05)']]);
-      c.fillRect(w * 0.2, gy + 20, w * 0.25, h * 0.28);
-      c.fillRect(w * 0.55, gy + 20, w * 0.25, h * 0.28);
-      for (let i = 0; i < 5; i++) rose(c, w * 0.6 + i * 14, gy + h * 0.2, 0.5, t + i);
-      neon(c, "GAS 'N' GULP", w / 2, gy - h * 0.12, fitSize(c, "GAS 'N' GULP", w * 0.8, 52), TEAL, t);
-      c.fillStyle = '#0a0612'; c.fillRect(0, gy + h * 0.35, w, h);
-      locationCard(c, w, h, t, "Gas 'n' Gulp", 'Roses $15. Dignity not sold here.');
+    door: { dur: 7, draw(c, w, h, t) {
+      c.fillStyle = '#0b0316'; c.fillRect(0, 0, w, h);
+      const R = Math.min(w, h) * 0.3, cx = w / 2, cy = h * 0.5;
+      const open = ease(seq(t, 0.8, 2.6));
+      const glow = c.createRadialGradient(cx, cy, 10, cx, cy, R * 2.4);
+      glow.addColorStop(0, `rgba(255,79,163,${0.7 * open})`); glow.addColorStop(1, 'rgba(255,79,163,0)');
+      c.fillStyle = glow; c.fillRect(0, 0, w, h);
+      // the vault door swings aside
+      c.save(); c.translate(cx - R * 1.6 * open, cy);
+      c.fillStyle = '#3b3b4f'; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill();
+      c.strokeStyle = '#8b8ba7'; c.lineWidth = 8; c.beginPath(); c.arc(0, 0, R * 0.8, 0, 7); c.stroke();
+      c.rotate(t * 0.5); c.lineWidth = 6;
+      for (let a = 0; a < 3; a++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a * 2.1) * R * 0.6, Math.sin(a * 2.1) * R * 0.6); c.stroke(); }
+      c.restore();
+      if (open > 0.3) {
+        const k = ease(seq(t, 2.4, 3.6));
+        figure(c, cx + R * 0.35, h * 0.86, h * 0.42, `rgba(5,1,10,${k})`, 'stand', t);
+        figure(c, cx - R * 0.15, h * 0.86, h * 0.36, `rgba(5,1,10,${k})`, 'stand', t, { hair: true });
+      }
+      if (t > 3.8) bigText(c, w, h, t, 'LUCIA', h * 0.16, HOT, 3.8);
+      caption(c, w, h, "LUCIA: '...Who are you?'", seq(t, 5, 5.5), PINK);
     } },
 
-    12: { dur: 5.5, draw(c, w, h, t) {
-      sky(c, w, h, [[0, '#06010e'], [0.7, '#2c0b4a'], [1, '#541c5c']]);
-      stars(c, w, h, t, 41);
-      const by = h * 0.42, bh = h * 0.3;
-      c.fillStyle = '#1b0b2e'; c.fillRect(w * 0.05, by, w * 0.9, bh);
-      const doors = 7, dwid = (w * 0.9) / doors;
-      for (let i = 0; i < doors; i++) {
-        const x = w * 0.05 + i * dwid + dwid * 0.2;
-        const six = i === 5;
-        const pulse = six ? 0.7 + 0.3 * Math.sin(t * 5) : 0;
-        c.fillStyle = six ? `rgba(255,190,140,${pulse})` : '#2d1747';
-        c.fillRect(x, by + bh * 0.25, dwid * 0.6, bh * 0.75);
-        c.font = `700 ${Math.min(16, dwid * 0.25)}px ${MONO}`;
-        c.textAlign = 'center';
-        c.fillStyle = six ? PINK : '#7a6a9a';
-        c.fillText(String(i + 1), x + dwid * 0.3, by + bh * 0.18);
-        if (six) heart(c, x + dwid * 0.3, by + bh * 0.05 - 10 - Math.abs(Math.sin(t * 3)) * 10, 18, HOT, 20);
-      }
-      flamingo(c, w * 0.2, by - h * 0.13, Math.min(1.6, w / 400));
-      neon(c, 'MOTEL FLAMINGO', w * 0.58, by - h * 0.12, fitSize(c, 'MOTEL FLAMINGO', w * 0.6, 44), PINK, t);
-      c.fillStyle = '#0a0612'; c.fillRect(0, by + bh, w, h);
-      palm(c, w * 0.95, h, h * 0.55, t, -0.25);
-      locationCard(c, w, h, t, 'Motel Flamingo', 'Room 6. VI. Destiny.');
+    gift: { dur: 5, draw(c, w, h, t, [name, text]) {
+      backdrop(c, w, h, t, 'beach');
+      const bw = Math.min(w * 0.8, 600), bh = bw * 0.3, bx = w / 2 - bw / 2, by = h * 0.22;
+      c.fillStyle = '#0a0214'; c.fillRect(bx, by, bw, bh);
+      c.fillRect(w / 2 - 6, by + bh, 12, h * 0.3);
+      c.strokeStyle = PINK; c.lineWidth = 4; c.shadowColor = PINK; c.shadowBlur = 20; c.strokeRect(bx, by, bw, bh); c.shadowBlur = 0;
+      const msg = text || '';
+      neon(c, msg, w / 2, by + bh / 2, fitSize(c, msg, bw * 0.9, bh * 0.3), PINK, t);
+      bonus(c, w, h, t, name || '', 1.5, w / 2, h * 0.7);
+      heart(c, w * 0.85, by - 10, 26, HOT, 20);
     } },
-  };
 
-  // Endings share a template with a per-ending prop.
-  ENDINGS.forEach(([name, sub, verdict], i) => {
-    SCENES[20 + i] = { dur: 6.5, draw(c, w, h, t) {
-      if (i === 5) {
-        sky(c, w, h, [[0, '#2b5876'], [0.6, '#7bd389'], [0.75, '#ffe29a']]);
-        sun(c, w / 2, h * 0.6, Math.min(w, h) * 0.14, t, ['#fff6b0', '#ffb347']);
-        c.fillStyle = '#2f7d32'; c.fillRect(0, h * 0.66, w, h);
-        c.strokeStyle = '#7bd389'; c.lineWidth = 2;
-        for (let x = 0; x < w; x += 9) {
-          c.beginPath(); c.moveTo(x, h); c.lineTo(x + Math.sin(t * 2 + x) * 6, h * 0.66 + (x * 7) % 30); c.stroke();
-        }
-      } else if (i === 6) {
-        const cyc = t * 1.5;
-        const dayK = 0.5 + 0.5 * Math.sin(cyc);
-        sky(c, w, h, [[0, `rgb(${20 + dayK * 60},${10 + dayK * 80},${50 + dayK * 120})`], [1, `rgb(${120 + dayK * 120},${60 + dayK * 80},${120})`]]);
-        sun(c, w / 2 + Math.cos(cyc) * w * 0.35, h * 0.6 - Math.sin(cyc) * h * 0.35, Math.min(w, h) * 0.08, t);
-        c.fillStyle = '#12051f'; c.fillRect(0, h * 0.7, w, h);
-        const year = 2026 + Math.floor(seq(t, 0.3, 4.5) * 55);
-        neon(c, String(year), w / 2, h * 0.82, Math.min(56, w * 0.12), GOLD, t, 'center', false);
-      } else {
-        sunsetScene(c, w, h, t, { horizon: 0.68, seed: 30 + i });
-        palm(c, w * 0.08, h, h * 0.5, t, 0.2);
-        palm(c, w * 0.94, h, h * 0.45, t, -0.2);
-        const walkX = w * (0.55 + 0.2 * seq(t, 0, 6.5));
-        figure(c, walkX, h * 0.86, Math.min(130, h * 0.2), '#05010a', 'walk', t);
-        if (i === 0) { for (let k = 0; k < 3; k++) rose(c, w * 0.25 + k * 12, h * 0.72, 0.8, t + k); }
-        if (i === 1) {
-          const views = Math.floor(seq(t, 0.5, 4) * 40000000).toLocaleString();
-          neon(c, views + ' views', w / 2, h * 0.58, fitSize(c, views + ' views', w * 0.8, 40), TEAL, t, 'center', false);
-        }
-        if (i === 2) neon(c, 'LUICA', w * 0.28, h * 0.7, Math.min(60, w * 0.12), HOT, t);
-        if (i === 3) {
-          const red = Math.sin(t * 12) > 0;
-          c.fillStyle = red ? 'rgba(255,0,60,0.25)' : 'rgba(0,120,255,0.25)';
-          c.fillRect(0, 0, w, h);
-          neon(c, '500 FT', w * 0.3, h * 0.7, Math.min(56, w * 0.11), red ? HOT : TEAL, t, 'center', false);
-        }
-        if (i === 4) heart(c, w * 0.3, h * 0.72, Math.min(50, w * 0.1), 'rgba(255,79,163,0.7)', 20);
+    style: { dur: 4, draw(c, w, h, t, [name, bonusText]) {
+      c.fillStyle = '#0c0418'; c.fillRect(0, 0, w, h);
+      rays(c, w, h, t, 'rgba(45,226,230,0.16)');
+      figure(c, w / 2, h * 0.82, Math.min(220, h * 0.4), '#05010a', 'stand', t, { armOut: true });
+      sparkles(c, w, h, t, 26, 12);
+      bigText(c, w, h, t, (name || '').toUpperCase(), h * 0.2, TEAL, 0.2);
+      bonus(c, w, h, t, bonusText || '', 1.2, w * 0.78, h * 0.5);
+    } },
+
+    deal: { dur: 4.5, draw(c, w, h, t, [name, income]) {
+      backdrop(c, w, h, t, 'banker');
+      c.fillStyle = 'rgba(10,2,20,0.4)'; c.fillRect(0, 0, w, h);
+      neon(c, (name || '').toUpperCase(), w / 2, h * 0.3, fitSize(c, (name || '').toUpperCase(), w * 0.85, 40), TEAL, t);
+      const k = outBack(seq(t, 0.8, 1.4));
+      if (k > 0) {
+        c.save(); c.translate(w / 2, h * 0.52); c.rotate(-0.15); c.scale(k, k);
+        c.strokeStyle = HOT; c.lineWidth = 6; c.strokeRect(-110, -36, 220, 72);
+        c.font = `900 50px ${TITLE_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillStyle = HOT; c.fillText('SOLD!', 0, 2);
+        c.restore();
       }
+      bonus(c, w, h, t, income || '', 1.6, w / 2, h * 0.75);
+    } },
+
+    ending: { dur: 7, draw(c, w, h, t, [name, sub, verdict, art]) {
+      (ART[art] || ART.sunset)(c, w, h, t);
       letterbox(c, w, h, t, this.dur);
       const k = seq(t, 0.6, 1.3);
       const small = Math.min(22, w * 0.045);
-      if (k > 0) {
+      if (k > 0 && verdict) {
         c.save();
         c.globalAlpha = clamp(k * 2);
         c.font = `700 ${small}px ${MONO}`;
         c.textAlign = 'center';
-        c.fillStyle = i >= 4 ? '#7cffb2' : i === 1 ? GOLD : '#ff8fa3';
+        c.fillStyle = GOLD;
         c.shadowColor = '#000'; c.shadowBlur = 8;
-        c.fillText(verdict, w / 2, h * 0.2);
+        wrap(c, verdict, w * 0.86).forEach((ln, i) => c.fillText(ln, w / 2, h * 0.17 + i * small * 1.3));
         c.restore();
       }
-      title(c, name, w / 2, h * 0.33, fitSize(c, name, w * 0.86, 84), i >= 4 ? '#7cffb2' : PINK, INK, k);
-      caption(c, w, h, sub, seq(t, 1.8, 2.4));
-    } };
-  });
+      title(c, name || '', w / 2, h * 0.36, fitSize(c, name || '', w * 0.86, 84), PINK, INK, k);
+      caption(c, w, h, sub || '', seq(t, 1.8, 2.4));
+    } },
+  };
 
   // ------------------------------------------------------------ player
   const queue = [];
@@ -797,7 +855,11 @@ const Cutscenes = (() => {
   }
 
   return {
-    enqueue(id) { if (SCENES[id]) queue.push(id); },
+    // spec: "kind|arg|arg..." (unknown kinds are ignored)
+    enqueue(spec) {
+      const [kind, ...args] = String(spec).split('|');
+      if (SCENES[kind]) queue.push({ kind, args });
+    },
     active() { return !!cur || queue.length > 0; },
     skip() { cur = null; },
     clear() { cur = null; queue.length = 0; },
@@ -806,10 +868,10 @@ const Cutscenes = (() => {
     // while a scene is showing.
     draw(target, now, w, h) {
       if (!cur && queue.length) {
-        const id = queue.shift();
-        cur = { id, scene: SCENES[id] };
+        const next = queue.shift();
+        cur = { kind: next.kind, args: next.args, scene: SCENES[next.kind] };
         start = now;
-        if (onStart) onStart(id);
+        if (onStart) onStart(next.kind);
       }
       if (!cur) return false;
       const t = now - start, dur = cur.scene.dur;
@@ -823,9 +885,9 @@ const Cutscenes = (() => {
       c.fillStyle = '#000';
       c.fillRect(0, 0, w, h);
       c.save();
-      cur.scene.draw.call(cur.scene, c, w, h, t);
+      cur.scene.draw.call(cur.scene, c, w, h, t, cur.args);
       c.restore();
-      if (cur.id < 20) letterbox(c, w, h, t, dur);
+      if (cur.kind !== 'ending') letterbox(c, w, h, t, dur);
       skipHint(c, w, h, t);
       const fade = clamp(Math.min(t / 0.35, (dur - t) / 0.45));
       target.save();

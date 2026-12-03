@@ -1,7 +1,7 @@
 //! A tiny terminal model: scrollback with word-wrap, a typewriter effect for
 //! new output, an editable input line and command history.
 
-use crate::game::{Line, Style};
+use crate::engine::{Line, Style};
 use std::collections::VecDeque;
 
 const MAX_LINES: usize = 2000;

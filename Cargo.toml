@@ -13,3 +13,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }

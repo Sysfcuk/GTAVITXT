@@ -1,0 +1,404 @@
+# FLAMINGO HEIGHTS: where you start. Motel, pawn shop, gas station, laundromat.
+
+[[district]]
+id = "flamingo_heights"
+name = "Flamingo Heights"
+tagline = "Pink paint, cheap rent, bad ideas."
+hub = "flamingo_ave"
+words = ["flamingo", "heights", "home", "motel"]
+
+# ---------------------------------------------------------------- rooms
+
+[[room]]
+id = "motel_room"
+district = "flamingo_heights"
+name = "Room 6, Pink Flamingo Motel"
+short = "Motel"
+map = [1, 0]
+safehouse = true
+card = "Your safehouse. Rates by the week, by the day, or by the hour."
+desc = '''
+A motel room the color of a sunburn. One bed, one lamp, one painting of a flamingo that has seen things. The AC rattles like it's trying to tell you something.
+
+Taped above the bed: the newspaper photo of Lucia. You have arranged three tea lights under it. This is either a shrine or a fire hazard.
+'''
+exits = { south = "motel_lot" }
+details = { "bed mattress" = "It sags in the middle like it's disappointed in you. You can SLEEP here: new day, heat gone, businesses pay out.", "painting flamingo" = "A flamingo on one leg. It looks like it's waiting for something too.", "shrine tea lights candles" = "Three tea lights, one photo, zero shame. You could BUILD a proper shrine, if you had the decor.", "ac air conditioner" = "It rattles in Morse code. You're pretty sure it's spelling HELP." }
+
+[[room]]
+id = "motel_lot"
+district = "flamingo_heights"
+name = "Pink Flamingo Parking Lot"
+short = "Lot"
+map = [1, 1]
+desc = [
+    '''
+Cracked asphalt, a dead palm tree, and a neon flamingo sign that buzzes "VACANCY" on a loop. Room 6 is north. Flamingo Avenue is east. A back alley runs west behind the dumpsters.
+''',
+]
+exits = { north = "motel_room", east = "flamingo_ave", west = "back_alley" }
+details = { "sign neon flamingo vacancy" = "The flamingo's neck flickers. Sometimes it says VACANCY. Sometimes it says VAC NCY. Never NO VACANCY.", "stallion car dentist" = "A 1986 Stallion, candy-apple red, owned by a dentist who parks it here because his wife doesn't know about it. Locked." }
+
+[[room]]
+id = "back_alley"
+district = "flamingo_heights"
+name = "Back Alley"
+short = "Alley"
+map = [0, 1]
+desc = '''
+Behind the motel: dumpsters, a mattress with a story, and a raccoon who looks like he runs this alley. Graffiti on the wall reads "VI WHEN??".
+'''
+exits = { east = "motel_lot" }
+items = ["banana"]
+details = { "dumpster dumpsters" = "Smells like tropical fruit and despair. Mostly despair.", "raccoon" = "The raccoon stares at you. You stare at the raccoon. You lose.", "graffiti wall" = "VI WHEN?? Underneath, in a different hand: 'STOP ASKING.'", "mattress" = "No." }
+
+[[room]]
+id = "flamingo_ave"
+district = "flamingo_heights"
+name = "Flamingo Avenue"
+short = "Ave"
+map = [2, 1]
+desc = '''
+The main drag of Flamingo Heights: palm trees, payday loans and a man selling mangoes from a shopping cart. The Lucky Pawn is north. The Gas 'n' Gulp glows to the south. Suds City Laundromat is east. The motel lot is west.
+'''
+exits = { north = "pawn_shop", south = "gas_station", east = "laundromat", west = "motel_lot" }
+details = { "mango man mangoes cart" = "He nods at you. 'Mango?' You decline. He seems to respect that." }
+
+[[room]]
+id = "pawn_shop"
+district = "flamingo_heights"
+name = "The Lucky Pawn"
+short = "Pawn"
+map = [2, 0]
+card = "Buy, sell, launder. Mostly launder."
+desc = '''
+Guitars on the walls, rings in the cases, a stuffed alligator wearing a fedora. A hand-lettered sign: WE BUY GOLD, WE SELL GOLD, WE DO NOT ASK WHERE GOLD CAME FROM. The back room has a beaded curtain and a ledger that could end careers.
+'''
+exits = { south = "flamingo_ave" }
+details = { "alligator fedora" = "The gator wears its fedora at an angle that says 'I've done things in the 80s.'", "sign" = "WE BUY GOLD. WE SELL GOLD. WE DO NOT ASK WHERE GOLD CAME FROM.", "cases shades sunglasses" = "Aviator shades, $25. Slightly used. By a cop, probably.", "suit linen" = "In the back: a white linen suit on a mannequin. $300. 'For when you are somebody, mijo,' says the tag, in Rosa's handwriting." }
+
+[[room]]
+id = "gas_station"
+district = "flamingo_heights"
+name = "Gas 'n' Gulp"
+short = "Gas"
+map = [2, 2]
+desc = '''
+A gas station convenience store at its most convenient: hot dogs rotating since the Clinton administration, lottery tickets, energy drinks the size of fire extinguishers. A rack by the register sells slim jims. Behind the counter, a sign: ALSO THE OTHER KIND OF SLIM JIM. ASK.
+'''
+exits = { north = "flamingo_ave" }
+details = { "hot dogs hotdogs roller" = "They've been rolling so long they've achieved enlightenment.", "slim jim jims rack" = "Meat sticks on the rack. And, per the sign, 'the other kind' behind the counter: the car-door tool. $10.", "register counter" = "There's a button under the counter labeled PANIC. Marty has pressed it twice. Both times for a spider." }
+
+[[room]]
+id = "laundromat"
+district = "flamingo_heights"
+name = "Suds City Laundromat"
+short = "Suds"
+map = [3, 1]
+desc = '''
+Twelve washers, eight working. A FOR SALE sign hangs in the window: OWNER RETIRING TO BOCA. $500 CASH, NO QUESTIONS. A laundromat is the perfect business for a rising criminal. Very clean. Literally.
+'''
+exits = { west = "flamingo_ave" }
+details = { "sign sale" = "OWNER RETIRING TO BOCA. $500 CASH. NO QUESTIONS. (You have questions. You will not ask them.)", "washers machines" = "Machine 4 is just spinning one sock, forever. You relate." }
+
+# ---------------------------------------------------------------- items
+
+[[item]]
+id = "photo"
+name = "a newspaper photo of Lucia"
+words = ["photo", "picture", "lucia", "newspaper"]
+desc = "Grainy, folded, perfect. Lucia, mid-stride, leaving a bank in a pink-neon blur. Some guy named Jason is cropped out. You cropped him out."
+
+[[item]]
+id = "notebook"
+name = "a spiral notebook (THE PLAN)"
+words = ["notebook", "plan", "book"]
+desc = '''
+THE PLAN, in your best handwriting:
+  1. Get to Vice City.            (done!)
+  2. Become the biggest criminal in Vice City.
+  3. Lucia notices.
+  4. ???
+  5. Wedding (beach, sunset, jet skis)
+@dim Current rank: {rank}. Lucia's notice: {notice}%.
+'''
+
+[[item]]
+id = "banana"
+name = "a banana"
+words = ["banana", "fruit"]
+here = "On top of a dumpster, a single perfect banana, slightly curved. Like a pistol. If you squint."
+desc = "A banana. In a dark room, from a distance, held confidently, it could pass for a weapon. Probably."
+take_text = "You take the banana. You hold it like a pistol. It feels... right."
+
+[[item]]
+id = "slim_jim"
+name = "a slim jim (the tool)"
+words = ["slim", "jim", "tool"]
+desc = "A flat strip of steel for opening car doors you don't own. Not a meat stick. Marty was very clear."
+
+[[item]]
+id = "shades"
+name = "aviator shades"
+words = ["shades", "sunglasses", "aviators", "glasses"]
+desc = "Aviators. With them on, you look like you have a boat."
+
+[[item]]
+id = "linen_suit"
+name = "a white linen suit"
+words = ["suit", "linen"]
+desc = "White linen, wide lapels, sleeves meant to be pushed up. You look like money. You look like a man who has been in at least one speedboat chase."
+
+# ---------------------------------------------------------------- people
+
+[[npc]]
+id = "rosa"
+name = "Abuela Rosa"
+words = ["rosa", "abuela", "grandma", "owner"]
+room = "pawn_shop"
+here = "ABUELA ROSA sits behind the counter knitting something that might be a sweater or a garrote."
+desc = "Seventy, four-foot-ten, gold rings on every finger. She has run the Lucky Pawn since before you were born and fenced for half the people in the history books."
+
+[[npc.talk]]
+when = ["mission:wheels=1"]
+text = '''
+ABUELA ROSA: Another one off the bus. Sit. No, don't sit, you'll get comfortable.
+ABUELA ROSA: You want work? Nobody gives work to a man who takes the bus, mijo. First: wheels.
+ABUELA ROSA: A dentist parks a red '86 Stallion behind the Pink Flamingo. Every night. His wife doesn't know about the car. He won't call the police. Marty at the Gas 'n' Gulp sells a slim jim. Not the meat one.
+'''
+effects = ["advance:wheels"]
+
+[[npc.talk]]
+when = ["mission:wheels=4"]
+text = '''
+ABUELA ROSA: The dentist's Stallion! Ha! He'll cry into his little mouth mirror.
+ABUELA ROSA: Okay. You're not nobody. You're... slightly somebody. Here's $50. Don't spend it on her.
+@dim She glances at the photo sticking out of your pocket.
+ABUELA ROSA: Ay. You're one of THOSE. The Lucia boys. They come every week now.
+'''
+effects = ["complete:wheels"]
+
+[[npc.talk]]
+when = ["active:wheels"]
+text = "ABUELA ROSA: Slim jim from Marty. Dentist's Stallion in the motel lot. Then come back. Go."
+
+[[npc.talk]]
+when = ["active:corner_caper"]
+text = [
+    "ABUELA ROSA: The Gas 'n' Gulp. Marty keeps $150 in the register and zero courage. Find something that looks like a weapon. Then lay low at your motel until the heat dies.",
+    "ABUELA ROSA: You need something that LOOKS like a weapon, mijo. You don't need a weapon. Check the dumpsters behind the motel. People throw away everything.",
+]
+
+[[npc.talk]]
+when = ["active:velvet_rope"]
+text = '''
+ABUELA ROSA: Club Velvet, on Vice Beach. Moose on the door only lets in people who look like they matter. Shades, I sell. Tattoos, Shaky Dale. Muscles, Chad at the Iron Flamingo gym. Two of three and you're in.
+'''
+
+[[npc.talk]]
+when = ["mission:blueprints=3"]
+text = '''
+ABUELA ROSA: Give me those. ...Mm. Mm-hm. Ay, Dios.
+ABUELA ROSA: Mijo. The Savings & Loan vault on Banker's Row? It's a decoy. Look: the money's never there. Pratt keeps the real money under his own mansion. Coral Keys. Look at the vault on page nine. It has a hot tub.
+ABUELA ROSA: Everyone who robs the bank gets nothing. The ones who rob Pratt get everything.
+'''
+effects = ["complete:blueprints"]
+
+[[npc.talk]]
+when = ["flag:act2", "!started:container_six"]
+text = '''
+ABUELA ROSA: Port Gator. A container came in last night. Number six. Roman numeral, VI. People have been waiting on that container for YEARS, mijo. Rumors, leaks, fake photos.
+ABUELA ROSA: Open it before anyone else does. Harbor patrol will want a taste. Or bring that Earl character from the Glades. Nobody wants to deal with Earl.
+'''
+effects = ["start:container_six"]
+
+[[npc.talk]]
+when = ["flag:act3", "!item:linen_suit", "!done:invite"]
+text = "ABUELA ROSA: Pratt's party? In those clothes? No. The linen suit in the back. $300. Family discount: still $300. BUY SUIT."
+
+[[npc.talk]]
+when = ["flag:act3"]
+text = [
+    "ABUELA ROSA: The mansion's vault, mijo. That's the whole game. Get in, get out, and don't do anything stupid for a woman you met through a newspaper.",
+    "ABUELA ROSA: You think she'll be there? Pratt's party? ...Ay. You do. Of course you do.",
+]
+
+[[npc.talk]]
+when = ["flag:act2"]
+text = [
+    "ABUELA ROSA: A kingpin needs a crew and an empire. Earl, out in the Palmetto Glades, is crazy but loyal. Tito Two-Phones sits by the fountain on Banker's Row. And buy businesses. Laundromats. Bait shops. Clubs.",
+    "ABUELA ROSA: Rep, money, crew, businesses. The bigger you get, the more you're on the news. The news is where she'll see you. That's how it works, right? Ay.",
+]
+
+[[npc.talk]]
+text = [
+    "ABUELA ROSA: Buying or selling? Neither? Then out. You're scaring off my alligator.",
+    "ABUELA ROSA: In my day, a man impressed a woman by stealing her a car. Now they put her photo in a shrine. Pathetic. Romantic, but pathetic.",
+]
+
+[[npc]]
+id = "marty"
+name = "Marty"
+words = ["marty", "clerk", "cashier"]
+room = "gas_station"
+here = "MARTY, the night clerk, is behind the counter, watching a phone video of a man fighting a pelican."
+desc = "A sweaty man in a Gas 'n' Gulp polo. His name tag says MARTY. Under it, a second name tag says ALSO MARTY."
+
+[[npc.talk]]
+when = ["flag:robbed_gas"]
+text = [
+    "MARTY: Oh. Oh no. It's you. Banana guy. Look, take whatever you want. I'm not paid enough. I'm barely paid at all.",
+    "MARTY: My therapist says I need to 'confront the banana.' I'm not ready.",
+]
+
+[[npc.talk]]
+text = [
+    "MARTY: Slim jims on the rack. The OTHER kind is behind the counter, $10, and you didn't hear it from me. BUY SLIM JIM.",
+    "MARTY: You one of those Lucia guys? Three of you came in today. One bought a single rose and a lottery ticket. Said if he won he'd 'have a chance.' He didn't win.",
+]
+
+# ---------------------------------------------------------------- businesses
+
+[[business]]
+id = "laundromat"
+name = "Suds City Laundromat"
+income = 120
+
+[[business]]
+id = "gas_n_gulp"
+name = "Gas 'n' Gulp"
+income = 70
+
+# ---------------------------------------------------------------- actions
+
+[[action]]
+id = "sleep"
+at = ["motel_room"]
+verbs = ["sleep", "rest", "nap", "bed", "lay low", "hide"]
+button = "SLEEP"
+text = [
+    "You sleep under the photo of Lucia. You dream of jet skis. Morning comes, and with it the cops have forgotten your face.",
+    "You sleep like a man with a plan. The AC rattles a lullaby. The heat dies down outside.",
+    "You lie down. The flamingo painting watches you. You sleep anyway. New day, clean slate.",
+]
+effects = ["day+1", "heat=0", "payday", "unset:raced_today", "unset:atm_today", "unset:posted_today"]
+
+[[action]]
+id = "post"
+at = ["motel_room"]
+verbs = ["post", "tweet", "social", "phone", "scroll"]
+button = "POST ABOUT LUCIA"
+when = ["!flag:posted_today"]
+fail = "You already posted today. Your one follower (a bot) has muted you."
+text = [
+    "You post a 4,000-word thread titled 'Why Lucia Would Actually Like Me (A Breakdown).' It gets one like. From a bot. You'll take it.",
+    "You comment 'first' on every Lucia fan page. You are not first. You are four-hundred-and-ninth. But you are there.",
+    "You post a video edit of her bank footage set to a sad synthwave song. Someone comments 'bro.' Just 'bro.'",
+]
+effects = ["set:posted_today", "notice+1"]
+
+[[action]]
+id = "shrine"
+at = ["motel_room"]
+verbs = ["build shrine", "decorate shrine", "light candles", "pray"]
+text = "You rearrange the tea lights into a heart. You add a seashell. You whisper, 'Soon.' The flamingo painting looks away."
+
+[[action]]
+id = "buy_slim_jim"
+at = ["gas_station"]
+verbs = ["buy slim jim", "buy jim", "buy tool", "buy slim"]
+button = "BUY SLIM JIM ($10)"
+when = ["!item:slim_jim", "!flag:has_car", "cash>=10"]
+text = '''
+MARTY: The tool or the snack? ...The tool. Right. Course.
+@dim He slides a flat steel strip across the counter in a hot dog wrapper. "Don't tell my manager. I'm my manager."
+'''
+effects = ["cash-10", "give:slim_jim"]
+
+[[action]]
+id = "buy_snack"
+at = ["gas_station"]
+verbs = ["buy hot dog", "buy hotdog", "buy snack", "buy drink", "buy energy"]
+when = ["cash>=3"]
+text = "You buy a hot dog from the roller. It tastes like a hot dog that has been through a lot. You both have."
+effects = ["cash-3"]
+
+[[action]]
+id = "rob_gas"
+at = ["gas_station"]
+verbs = ["rob", "hold up", "stick up", "point banana", "threaten marty", "rob marty", "use banana"]
+button = "ROB THE STORE"
+when = ["item:banana", "started:corner_caper", "!flag:robbed_gas"]
+text = '''
+You pull the banana from your jacket and point it at Marty with total conviction.
+YOU: THIS IS A ROBBERY. EMPTY THE REGISTER.
+MARTY: Is that... is that a banana?
+YOU: Do you want to find out?
+MARTY: ...No. No I do not.
+@dim Marty fills a bag. The security camera captures everything in glorious 480p.
+'''
+effects = ["set:robbed_gas", "cash+150", "heat+2", "rep+5", "cutscene:robbery"]
+
+[[action]]
+id = "rob_gas_unarmed"
+at = ["gas_station"]
+verbs = ["rob", "hold up", "stick up", "threaten marty", "rob marty"]
+priority = -1
+when = ["!flag:robbed_gas"]
+text = "You put your hand in your pocket and make a finger-gun. Marty laughs so hard he gets the hiccups. You need something that at least LOOKS like a weapon."
+
+[[action]]
+id = "steal_stallion"
+at = ["motel_lot"]
+verbs = ["steal car", "steal stallion", "jack car", "break into car", "use slim jim", "hotwire", "open car", "steal"]
+button = "STEAL THE STALLION"
+when = ["item:slim_jim", "!flag:has_car"]
+text = '''
+You slide the slim jim down the window. Jiggle. Jiggle. Pop. You're in. Under the steering column, two wires: red and blue. You touch them together like you've seen in movies. The Stallion roars awake. It smells like mouthwash and secrets.
+@good You have a car! You can DRIVE TO other districts from any main street.
+'''
+effects = ["set:has_car", "take:slim_jim", "heat+1", "cutscene:car|DENTIST'S STALLION|'86, candy-apple red"]
+
+[[action]]
+id = "steal_stallion_no_tool"
+at = ["motel_lot"]
+verbs = ["steal car", "steal stallion", "jack car", "break into car", "hotwire", "open car"]
+priority = -1
+when = ["!flag:has_car"]
+text = "You pull the handle. Locked. You pull harder. Still locked. A car alarm goes off two blocks away in sympathy. You need a slim jim (the tool, not the meat)."
+
+[[action]]
+id = "buy_shades"
+at = ["pawn_shop"]
+verbs = ["buy shades", "buy sunglasses", "buy aviators", "buy glasses"]
+button = "BUY SHADES ($25)"
+when = ["!item:shades", "cash>=25"]
+text = "ABUELA ROSA: Twenty-five. They belonged to a cop. He doesn't need them where he is now. (Florida. He's in Florida.) You put them on. Instant upgrade."
+effects = ["cash-25", "give:shades", "style+1", "cutscene:style|AVIATORS|+1 STYLE"]
+
+[[action]]
+id = "buy_suit"
+at = ["pawn_shop"]
+verbs = ["buy suit", "buy linen"]
+button = "BUY LINEN SUIT ($300)"
+when = ["flag:act3", "!item:linen_suit", "cash>=300"]
+text = "Rosa wraps the white linen suit in brown paper. ABUELA ROSA: Pratt's people will think you're a real estate developer. Which is worse than what you are. You change in the back. You look INCREDIBLE."
+effects = ["cash-300", "give:linen_suit", "style+1", "cutscene:style|THE LINEN SUIT|+1 STYLE"]
+
+[[action]]
+id = "buy_laundromat"
+at = ["laundromat"]
+verbs = ["buy laundromat", "buy suds", "buy business", "buy place", "buy it"]
+button = "BUY SUDS CITY ($500)"
+when = ["!owns:laundromat", "cash>=500"]
+text = "You slap $500 on a washing machine. The owner is out the door and on a bus to Boca before the cash stops fluttering. Suds City is YOURS. Very legitimate. Very clean."
+effects = ["cash-500", "own:laundromat", "rep+5"]
+
+[[action]]
+id = "buy_gas"
+at = ["gas_station"]
+verbs = ["buy gas station", "buy store", "buy business", "buy gas n gulp", "buy place"]
+button = "BUY GAS 'N' GULP ($350)"
+when = ["flag:act2", "!owns:gas_n_gulp", "cash>=350"]
+text = "MARTY: You want to BUY it? Banana guy wants to buy it? ...Sure. Corporate's been trying to unload it since the hot dog incident. You now own a gas station. Marty is now your employee. He seems frightened but grateful."
+effects = ["cash-350", "own:gas_n_gulp", "rep+5"]

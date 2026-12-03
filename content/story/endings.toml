@@ -1,0 +1,144 @@
+# ENDINGS. `art` picks the ending cutscene's picture: crown, sunset, heart, cuffs, door, grass, clock, phone.
+
+[[ending]]
+id = "kingpin"
+title = "KINGPIN"
+subtitle = "You took the vault. She took one look at you."
+verdict = "Richest man in Vice City. Still single."
+art = "crown"
+text = '''
+YOU: Step aside. This vault is mine.
+@dim Lucia looks at Jason. Jason looks at Lucia. They both laugh. Then they step aside, because they have seen your crew: Earl, holding an alligator; Tito, on three phones; DJ Neon, fogging the entire hallway.
+You open the vault. The money of Leonida pours out like a pink waterfall. By sunrise, you own the city. The Lucky Pawn. Port Gator. Pratt Tower, renamed after you.
+Lucia's last words to you, on the way out: "Good for you, I guess."
+@dim She doesn't remember your name. You put it on a building anyway. Forty floors. Pink neon. Someday she'll drive past it.
+'''
+
+[[ending]]
+id = "top_of_the_world"
+title = "TOP OF THE WORLD"
+subtitle = "You took the vault. And she noticed."
+verdict = "Kingpin of Vice City. Lucia has your number. (She hasn't used it. Yet.)"
+art = "sunset"
+text = '''
+YOU: Step aside. This one's mine.
+LUCIA: Wait. You're the banana guy. The billboard guy. The guy who bought Club Velvet. The guy who's been on the news every week. You're... him?
+YOU: ...Yeah. I'm him.
+@dim She looks at you, really looks at you, for the first time. Then she grins and steps aside.
+LUCIA: Alright, Kingpin. It's yours. But you owe me a drink.
+@lucia She writes her number on your hand with a lipstick. Pink. Of course pink.
+@dim You take the money of Leonida and the Sea Demon into a sunrise so pink it's probably illegal. You have the city. You have her number. You will stare at it for six days before texting "hey."
+'''
+
+[[ending]]
+id = "wingman"
+title = "THE WINGMAN"
+subtitle = "You helped them crack it. She called you 'a real one.'"
+verdict = "Third wheel on the greatest heist in history. Honestly? Worth it."
+art = "heart"
+text = '''
+YOU: Let me help. My crew can get you out.
+LUCIA: Wait, you're the billboard guy! Okay. Okay, billboard guy. Show me.
+@dim Tito cracks the keypad. Earl drives the boat. DJ Neon fogs the cops. You carry bags of money next to Lucia and she laughs at one of your jokes. ONE. You will remember it forever.
+@dim On the dock, she splits the take three ways and kisses you on the cheek.
+LUCIA: You're a real one, you know that?
+JASON: Yeah. Real one. Bye now.
+@lucia They speed off into the sunrise. You touch your cheek. You will never wash it again. That's a lie. You'll wash it. But you won't want to.
+'''
+
+[[ending]]
+id = "friend_zoned"
+title = "FRIEND ZONED"
+subtitle = "You helped them crack it. She thanked you. Warmly. Like a cousin."
+verdict = "You're in the group chat. It's called 'Heist Squad + That Guy.'"
+art = "phone"
+text = '''
+YOU: I can help. I know the code.
+LUCIA: Oh, sweet! Thanks, uh... buddy.
+@dim You open the vault for them. They fill their bags. Jason pats you on the back so hard you sneeze.
+LUCIA: You're so nice. You remind me of my brother.
+@dim They leave in your getaway boat. You stand in an empty vault with a single paperclip and a heart full of something.
+@dim A week later she adds you to a group chat. It's called "Heist Squad + That Guy." You are That Guy.
+'''
+
+[[ending]]
+id = "five_hundred_feet"
+title = "500 FEET"
+subtitle = "You confessed. She filed a restraining order. Courteously."
+verdict = "You must remain 500 feet from Lucia at all times. You measure it every day."
+art = "door"
+text = '''
+YOU: Lucia, I... I came to Vice City for you. I became a kingpin for you. I got a tattoo. It's spelled wrong. But it's for you. I love you.
+@dim A very long silence. The vault hums. Jason slowly puts down his crowbar.
+LUCIA: Oh. Oh, sweetie. No.
+@dim She is surprisingly nice about it. She explains boundaries. She says she's flattered. She also, the next morning, files a restraining order, using a lawyer she met at Pratt's party.
+@dim Five hundred feet. You buy a measuring wheel. You know exactly where five hundred and one feet is from everywhere she goes. That's love. Or a crime. In Vice City it's both.
+'''
+
+[[ending]]
+id = "busted_romeo"
+title = "BUSTED ROMEO"
+subtitle = "You confessed your love in a vault while the cops were on your tail."
+verdict = "Twenty years. Your cellmate is Fabio Fresh. He wants his speakers back."
+art = "cuffs"
+text = '''
+YOU: Lucia. Before anything else. I need to tell you how I feel. It started with a newspaper photo...
+@dim You talk for nine minutes. You recite a poem. You show her the tattoo.
+@dim You do not notice the sirens. You were too hot. The cops followed you all the way here.
+CAPT. REYES: (over a bullhorn) FREEZE!
+@dim Lucia and Jason are already gone: a vent, a rope, a speedboat. They left during the poem. Around the second verse.
+@dim You're arrested in a linen suit, mid-sentence. The news headline: "MAN ARRESTED WHILE CONFESSING LOVE TO NO ONE IN PARTICULAR."
+'''
+
+[[ending]]
+id = "snitch"
+title = "THE SNITCH"
+subtitle = "You called the cops on Lucia. Everyone in Leonida knows."
+verdict = "Leonida's most hated man. Even Marty won't sell you a hot dog."
+art = "cuffs"
+text = '''
+@dim You pull out your phone. You dial. Lucia's eyes go wide.
+YOU: Hello? Police? There's a robbery at the Pratt mansion. Yes. I'll hold.
+LUCIA: Are you SERIOUS right now?
+@dim They escape in about forty seconds, because they're professionals. The cops, when they arrive, arrest the only person still standing next to an open vault: you.
+@dim Your crew disowns you. Earl releases a gator into your car. Tito leaks your search history. Abuela Rosa sends you a single knitted sweater. It says SNITCH on the front.
+'''
+
+[[ending]]
+id = "healed"
+title = "HEALED"
+subtitle = "You walked away. From the vault. From her. From the newspaper photo."
+verdict = "Single, rich-ish, and finally, genuinely okay."
+art = "sunset"
+text = '''
+@dim You look at her. She looks at you. You realize you don't know her. You know a newspaper photo. You know a fantasy you made in a motel room.
+YOU: ...Sorry. Wrong vault.
+@dim You walk back up the stairs. Past the flamingo in the bow tie. Out the gold gates. Onto the Sea Demon. Earl drives. Nobody says anything for a long time.
+EARL: You okay, partner?
+YOU: Yeah. I think I am.
+@dim At the motel, you take the photo down from the wall. You fold it once and put it in a drawer. Then you sleep for eleven hours. When you wake up, the sun is pink and it's just the sun.
+'''
+
+[[ending]]
+id = "grass_toucher"
+title = "GRASS TOUCHER"
+subtitle = "You touched grass. Real grass. The spell broke."
+verdict = "You moved to the Glades and opened a kayak rental. It's going great."
+art = "grass"
+text = '''
+@dim You stay in the sawgrass for an hour. Then a day. Earl brings you a lawn chair. Sir Chompsalot lies at your feet like a large, scaly dog.
+@dim You realize you came to Vice City for a woman you'd never met. You stayed because the sunsets are good and Earl makes a decent grilled cheese.
+@dim You open Swamp Things Kayak Rentals. Five stars on every review. One review says: "the owner seemed very at peace. also there was an alligator."
+'''
+
+[[ending]]
+id = "still_waiting"
+title = "STILL WAITING"
+subtitle = "You waited. And waited. And waited."
+verdict = "You are still waiting. You will always be waiting."
+art = "clock"
+text = '''
+You wait some more. Days pass. Months. Years. Lucia grows famous. Jason grows a beard. The Pink Flamingo Motel changes owners twice.
+You wait. Something big is always coming soon. You will be ready when it does.
+@dim The flamingo painting finally gets down off its one leg. Even it couldn't wait any longer.
+'''

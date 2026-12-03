@@ -1,0 +1,136 @@
+# PORT GATOR: docks, containers, a warehouse and harbor patrol.
+
+[[district]]
+id = "port_gator"
+name = "Port Gator"
+tagline = "Everything in Leonida comes through here. Twice."
+hub = "dock_road"
+words = ["port", "gator", "docks", "dock", "harbor"]
+
+[[room]]
+id = "dock_road"
+district = "port_gator"
+name = "Dock Road"
+short = "Docks"
+map = [1, 0]
+card = "Port Gator. Cranes, containers, and no questions."
+desc = '''
+Cranes lean over the water like giant metal flamingos. Trucks rumble past. A sign: PORT GATOR, EST. 1921, NO SWIMMING, NO FISHING, NO ALLIGATOR WRESTLING (AGAIN). Warehouse 9 is east. The container yard is south.
+'''
+exits = { east = "warehouse_9", south = "container_yard" }
+details = { "sign" = "NO ALLIGATOR WRESTLING (AGAIN). The 'AGAIN' has been added at least four times, in four different paints.", "cranes crane" = "One of the cranes is holding a speedboat in the air. Nobody knows why. Nobody asks." }
+
+[[room]]
+id = "warehouse_9"
+district = "port_gator"
+name = "Warehouse 9"
+short = "Whse 9"
+map = [2, 0]
+desc = '''
+A cavernous warehouse full of crates labeled things like DEFINITELY TOYS and NOT GUNS. A forklift sits abandoned with the keys in it and a half-eaten Cuban sandwich on the seat. A security guard snores in a lawn chair.
+'''
+exits = { west = "dock_road" }
+items = ["bolt_cutters"]
+details = { "crates crate" = "DEFINITELY TOYS. NOT GUNS. HONESTLY JUST SHOES. You decide not to look. It's healthier.", "guard security" = "Asleep. A newspaper over his face. The headline: 'GTA VI DELAYED TO...' The rest is drool.", "forklift sandwich" = "The sandwich is warm. Someone is coming back for it. Someone big." }
+
+[[room]]
+id = "container_yard"
+district = "port_gator"
+name = "Container Yard"
+short = "Yard"
+map = [1, 1]
+desc = '''
+Shipping containers stacked like giant Lego, in every color rust allows. Numbers stenciled on the sides in no order at all: 47, 1138, 3, 9. And one, apart from the others, painted in Roman numerals: VI.
+'''
+exits = { north = "dock_road", south = "harbor" }
+details = { "containers" = "Container 47 is humming. Container 3 is, impossibly, playing reggaeton. Container VI sits apart, like it knows it's special.", "vi six container" = "Container VI. Huge padlock. Stenciled on the door: 'COMING SOON.' Below it, older paint: 'COMING SOON.' Below that: 'COMING SOON.'" }
+
+[[room]]
+id = "harbor"
+district = "port_gator"
+name = "Harbor Patrol Checkpoint"
+short = "Harbor"
+map = [1, 2]
+desc = '''
+The only road out of the port, past a booth where harbor patrol checks every truck. Or claims to. The patrol officer is eating sunflower seeds and spitting the shells into a cup labeled EVIDENCE.
+'''
+exits = { north = "container_yard" }
+details = { "booth" = "A sign on the booth: 'BRIBES NOT ACCEPTED.' Under it, a tip jar.", "tip jar" = "A tip jar. It says 'TIPS.' It has a $200 bill in it. You didn't know they made $200 bills. They don't." }
+
+[[item]]
+id = "bolt_cutters"
+name = "bolt cutters"
+words = ["bolt", "cutters", "cutter"]
+here = "A pair of big red bolt cutters leans against a crate marked NOT BOLT CUTTERS."
+desc = "Big red bolt cutters. They could cut anything. A padlock. A chain. The tension in this room."
+take_text = "You tiptoe past the snoring guard and take the bolt cutters. He mumbles 'five more minutes, Mom' and keeps sleeping."
+
+[[item]]
+id = "perfume"
+name = "a bottle of Eau de Lucia"
+words = ["perfume", "eau", "bottle", "cologne"]
+desc = "EAU DE LUCIA: 'Smells like a getaway.' Knockoff perfume, unofficial, unlicensed, very pink. It smells like coconut, gasoline and bad decisions. You are not going to stop smelling it."
+
+[[npc]]
+id = "pete"
+name = "Captain Pete"
+words = ["pete", "captain", "patrol", "officer", "cop"]
+room = "harbor"
+here = "CAPTAIN PETE of the harbor patrol leans out of the booth, spitting sunflower seeds."
+desc = "Harbor patrol for thirty years. Has seen everything come through this port. Has said nothing about any of it, for a price."
+
+[[npc.talk]]
+when = ["mission:container_six=4"]
+text = "CAPTAIN PETE: Whatcha got in the truck, son? Perfume, huh? Smells like... illegal. Unless somebody tips $200. Or unless that crazy Earl fella comes by. I don't wanna deal with Earl again. Last time he brought the alligator."
+
+[[npc.talk]]
+text = [
+    "CAPTAIN PETE: Container VI? Everybody's asking. Been sittin' there years. Folks come and stare at it. Take photos. Make theories. Nobody opens it.",
+    "CAPTAIN PETE: You look like one of them Lucia boys. Lotta them come through here. Think she's gonna be on a boat or somethin'.",
+]
+
+[[action]]
+id = "container_locked"
+at = ["container_yard"]
+verbs = ["open container", "open vi", "open six", "search containers", "find container", "cut lock", "check container", "examine vi"]
+button = "OPEN CONTAINER VI"
+when = ["!item:bolt_cutters", "!flag:container_open"]
+text = "You walk up to Container VI. The padlock is the size of a toaster and says 'NOT YET.' You'll need bolt cutters. A warehouse on the docks might have some."
+effects = ["set:saw_container"]
+
+[[action]]
+id = "container_open"
+at = ["container_yard"]
+verbs = ["open container", "open vi", "open six", "cut lock", "use bolt cutters", "use cutters", "cut padlock"]
+button = "CUT THE LOCK"
+priority = 1
+when = ["item:bolt_cutters", "!flag:container_open"]
+text = '''
+SNAP. The padlock falls. The doors of Container VI creak open after all these years.
+Inside: four hundred crates of pink perfume. EAU DE LUCIA. "Smells like a getaway."
+Knockoff. Unofficial. Worth a fortune to every simp in Leonida. Which, you realize, includes you. You pocket a bottle.
+'''
+effects = ["set:saw_container", "set:container_open", "give:perfume", "heat+1"]
+
+[[action]]
+id = "bribe_patrol"
+at = ["harbor"]
+verbs = ["bribe", "tip", "pay pete", "bribe pete", "bribe patrol"]
+button = "BRIBE PATROL ($200)"
+when = ["mission:container_six=4", "cash>=200"]
+text = "You drop $200 in the tip jar. Captain Pete looks at the sky. He looks at his seeds. He waves your truck of four hundred perfume crates through. CAPTAIN PETE: Have a fragrant day."
+effects = ["cash-200", "advance:container_six"]
+
+[[action]]
+id = "earl_patrol"
+at = ["harbor"]
+verbs = ["send earl", "call earl", "ask earl", "earl"]
+button = "SEND EARL"
+when = ["mission:container_six=4", "crew:earl"]
+text = '''
+You make a call. Ten minutes later, a pickup truck bounces into the checkpoint with Earl standing in the bed, holding Sir Chompsalot over his head like a trophy.
+EARL: PETE! REMEMBER ME?!
+CAPTAIN PETE: Oh no. Oh no no no.
+@dim Pete locks himself in the booth. Your truck rolls through. Earl waves, then drives off into the sea. He'll be fine. He's always fine.
+'''
+effects = ["advance:container_six"]

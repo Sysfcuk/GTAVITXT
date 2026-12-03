@@ -1,0 +1,219 @@
+# PALMETTO GLADES: swamp highway, bait shop, Earl's trailer, airboats and the Swamp Kings' gator ranch.
+
+[[district]]
+id = "palmetto_glades"
+name = "Palmetto Glades"
+tagline = "Two million acres of grass and Florida Men."
+hub = "glades_hwy"
+words = ["palmetto", "glades", "swamp", "everglades"]
+
+[[room]]
+id = "glades_hwy"
+district = "palmetto_glades"
+name = "Glades Highway"
+short = "Hwy"
+map = [1, 0]
+card = "The Glades. Where the law ends and the gators begin."
+desc = '''
+A two-lane road across an ocean of sawgrass, straight as a ruler, hot as a skillet. Heat shimmer. A billboard for a personal injury lawyer who is also, somehow, a gator. The Bait & Switch shop is west. A trailer sits east under a tarp and an American flag. A dirt road leads south to the airboat dock.
+'''
+exits = { west = "bait_shop", east = "earl_trailer", south = "airboat_dock" }
+details = { "grass sawgrass" = "Sawgrass, as far as you can see. Actual grass. You could touch it. Some people say that helps.", "billboard lawyer gator" = "HURT? CALL GATOR GREG. He has the head of a gator. It's a costume. You're pretty sure it's a costume." }
+
+[[room]]
+id = "bait_shop"
+district = "palmetto_glades"
+name = "Bait & Switch"
+short = "Bait"
+map = [0, 0]
+desc = '''
+Bait, tackle, beef jerky and fireworks, all in one shack that leans like it's tired. Live crickets chirp in a tank. A shelf of GATOR CHOW, $20 a bag. A note taped to the register: SHOP FOR SALE, $400, ASK ANYONE, I'M IN THE BACK, CRYING.
+'''
+exits = { east = "glades_hwy" }
+details = { "chow gator" = "GATOR CHOW: 'They'll follow you anywhere.' $20 a bag.", "note register sale" = "SHOP FOR SALE, $400. Somewhere in the back, a man sobs over a tackle box.", "crickets tank" = "The crickets are chirping in what you'd swear is the rhythm of a love song." }
+
+[[room]]
+id = "earl_trailer"
+district = "palmetto_glades"
+name = "Earl's Trailer"
+short = "Earl"
+map = [2, 0]
+desc = '''
+A double-wide with a hot tub made from a bathtub and a garden hose. Lawn flamingos everywhere: dozens, arranged in what might be a battle formation. A hand-painted sign: EARL'S. KNOCK LOUD. I'M PROBABLY IN THE TUB.
+'''
+exits = { west = "glades_hwy" }
+details = { "flamingos lawn" = "Forty-two lawn flamingos. They're all facing the road. Defensive positions.", "tub hot" = "A bathtub filled with hot hose water and a rubber duck in camo." }
+
+[[room]]
+id = "airboat_dock"
+district = "palmetto_glades"
+name = "Airboat Dock"
+short = "Boats"
+map = [1, 1]
+desc = '''
+A wooden dock on a black-water channel. Airboats bob in the water with giant fans on the back, like floating box fans with ambition. A rental sign: TOURS $50, EXCLUSIVELY FOR SANE PEOPLE. Across the swamp to the south: the Big Gator Ranch.
+'''
+exits = { north = "glades_hwy", south = { to = "gator_farm", when = ["flag:airboat_ready"], fail = "The Big Gator Ranch is a mile across open swamp. Gators everywhere. You'd need a boat. There's an airboat with the keys in it, just sitting there. Just saying." } }
+details = { "airboat airboats boat" = "An airboat with the keys in it and a bumper sticker: 'IF YOU CAN READ THIS, I AM ALREADY GONE.'", "sign" = "TOURS $50. EXCLUSIVELY FOR SANE PEOPLE. Someone has crossed out SANE." }
+
+[[room]]
+id = "gator_farm"
+district = "palmetto_glades"
+name = "Big Gator Ranch"
+short = "Ranch"
+map = [1, 2]
+card = "Home of the Swamp Kings. Trespassers will be fed."
+desc = '''
+A ranch on stilts over the swamp. Pens full of gators. Swamp Kings in camo and mesh tank tops sit on coolers drinking from jars. In the biggest pen, alone, wearing a tiny crown: a magnificent alligator. That must be Sir Chompsalot.
+'''
+exits = { north = "airboat_dock" }
+details = { "pens gators pen" = "Dozens of gators, all hungry, all staring at whatever moves.", "chompsalot crown alligator" = "Sir Chompsalot wears his tiny crown with dignity. He looks at you like he's waiting to be rescued, and he's tired of waiting. Respect.", "kings swamp" = "The Swamp Kings: Bubba Lee and three cousins who are also, it's implied, brothers." }
+
+[[item]]
+id = "gator_chow"
+name = "a bag of gator chow"
+words = ["chow", "bag", "food"]
+desc = "GATOR CHOW: 'They'll follow you anywhere.' Smells like chicken that's been through something."
+
+[[item]]
+id = "chompsalot"
+name = "Sir Chompsalot (an alligator)"
+words = ["chompsalot", "gator", "alligator", "sir"]
+desc = "Eight feet of alligator in a tiny crown, riding in your back seat with his head out the window like a dog. He seems happy. You hope he seems happy."
+
+[[npc]]
+id = "earl"
+name = "Earl"
+words = ["earl", "florida", "man"]
+room = "earl_trailer"
+here = "EARL, a shirtless man in camo shorts and a captain's hat, sits in the bathtub hot tub drinking a can of something with no label."
+desc = "Florida Man. Capital F, capital M. Earl has been in the news forty times, never for the same thing twice. He once fought a hurricane. He says he won."
+
+[[npc.talk]]
+when = ["flag:act2", "!started:gator_bait"]
+text = '''
+EARL: You're the Lucia kid! I seen you on the news! Robbin' a gas station with a BANANA! Hoo-ee!
+EARL: Listen. I need a man of your... banana. Bubba Lee and the Swamp Kings stole my gator. SIR CHOMPSALOT. Took him to their ranch across the swamp. Bring him home and I'm with you. For life. Or till I'm arrested again. Whichever.
+EARL: Gators love gator chow. Bait & Switch sells it. Airboats are at the dock. I'd do it myself but I'm on a lot of probation.
+'''
+effects = ["start:gator_bait"]
+
+[[npc.talk]]
+when = ["item:chompsalot"]
+text = '''
+EARL: CHOMPSALOT! MY BOY!
+@dim Earl and the alligator embrace. It's the most beautiful thing you've ever seen. Earl is crying. The gator might be crying. You're definitely crying.
+EARL: You're family now. Anything you need: boats, swamp stuff, distractions, I'm your man. I know every Florida Man in Leonida.
+'''
+effects = ["take:chompsalot", "complete:gator_bait"]
+
+[[npc.talk]]
+when = ["active:gator_bait"]
+text = "EARL: Chow from Bait & Switch, airboat from the dock, distract them Swamp Kings with the chow, grab my boy. Easy. I done it four times. They keep takin' him back. It's a whole thing."
+
+[[npc.talk]]
+when = ["crew:earl"]
+text = [
+    "EARL: Need somethin'? I can drive a boat, wrestle a gator, or yell at a cop till he cries. I been practicin' all three.",
+    "EARL: You still on that Lucia thing? Respect. I loved a woman once. She was a manatee. It was the 90s.",
+    "EARL: You ever touched grass, partner? Real Glades sawgrass? Clears your head. TOUCH GRASS. Out on the highway. Changed my life. Then I changed it back.",
+]
+
+[[npc.talk]]
+text = "EARL: Who're you? Never mind. Grab a flamingo and sit. I'm in the tub."
+
+[[npc]]
+id = "bubba"
+name = "Bubba Lee"
+words = ["bubba", "lee", "kings", "swamp"]
+room = "gator_farm"
+here = "BUBBA LEE, head of the Swamp Kings, leans on the big pen, picking his teeth with a gator tooth."
+desc = "Bubba Lee. Six-foot-four, two hundred and eighty pounds, all of it camouflage. Has a tattoo that says MAMA and another that says MAMA'S BOAT."
+
+[[npc.talk]]
+when = ["flag:kings_distracted"]
+text = "BUBBA LEE: (from inside a pen, surrounded by gators) THIS AIN'T OVER, BANANA BOY! THIS AIN'T... ow... OVER!"
+
+[[npc.talk]]
+text = [
+    "BUBBA LEE: Y'all lost? This here's Swamp Kings land. That gator's ours now. Earl owes us. For the thing. With the boat. And the other boat.",
+    "BUBBA LEE: Lucia? Pfft. Everybody's lookin' for Lucia. I hear she's datin' some fella named Jason. Big ol' fella. Don't seem like your type, friend.",
+]
+
+[[business]]
+id = "bait_shop"
+name = "Bait & Switch"
+income = 90
+
+[[action]]
+id = "buy_chow"
+at = ["bait_shop"]
+verbs = ["buy chow", "buy gator chow", "buy food", "buy bag"]
+button = "BUY GATOR CHOW ($20)"
+when = ["!item:gator_chow", "!done:gator_bait", "cash>=20"]
+text = "You leave $20 on the register. From the back, sobbing: 'Thank youuu.' You take a bag of gator chow. It's warm. Why is it warm."
+effects = ["cash-20", "give:gator_chow"]
+
+[[action]]
+id = "buy_bait_shop"
+at = ["bait_shop"]
+verbs = ["buy shop", "buy bait", "buy business", "buy place", "buy it", "buy bait switch"]
+button = "BUY BAIT & SWITCH ($400)"
+when = ["flag:act2", "!owns:bait_shop", "cash>=400"]
+text = "You walk to the back and hand $400 to a weeping man hugging a tackle box. He thanks you, gives you the keys, and walks into the swamp. He seems at peace. You own a bait shop."
+effects = ["cash-400", "own:bait_shop", "rep+5"]
+
+[[action]]
+id = "steal_airboat"
+at = ["airboat_dock"]
+verbs = ["steal airboat", "take airboat", "borrow airboat", "steal boat", "take boat", "ride airboat", "drive airboat", "use airboat", "start airboat"]
+button = "TAKE THE AIRBOAT"
+when = ["!flag:airboat_ready"]
+text = '''
+You climb into the airboat and turn the key. The fan roars to life like a jet engine in a hurry. Every bird in the Glades leaves at once.
+@dim You can now go SOUTH to the Big Gator Ranch.
+'''
+effects = ["set:airboat_ready", "heat+1"]
+
+[[action]]
+id = "feed_gators"
+at = ["gator_farm"]
+verbs = ["throw chow", "feed gators", "feed", "distract", "use chow", "throw", "drop chow", "open chow"]
+button = "THROW THE GATOR CHOW"
+when = ["item:gator_chow", "!flag:kings_distracted"]
+text = '''
+You rip open the bag and fling gator chow straight at the Swamp Kings. It sticks to their mesh tank tops.
+Every gator on the ranch turns at once.
+BUBBA LEE: Oh no. Oh NO. BOYS! UP THE TREES!
+@dim The Swamp Kings scramble into the trees. Gators circle below. Nobody is watching the big pen now.
+'''
+effects = ["take:gator_chow", "set:kings_distracted"]
+
+[[action]]
+id = "free_gator"
+at = ["gator_farm"]
+verbs = ["free gator", "free chompsalot", "take gator", "take chompsalot", "open pen", "rescue gator", "rescue chompsalot", "grab gator", "steal gator"]
+button = "FREE SIR CHOMPSALOT"
+when = ["flag:kings_distracted", "!flag:freed_chomp"]
+text = "You open the pen. Sir Chompsalot looks at you. You look at Sir Chompsalot. Slowly, with great dignity, he waddles onto your airboat and sits in the passenger seat. You roar back across the swamp to a chorus of very upset rednecks."
+effects = ["set:freed_chomp", "give:chompsalot", "heat+1", "rep+3"]
+
+[[action]]
+id = "free_gator_guarded"
+at = ["gator_farm"]
+verbs = ["free gator", "free chompsalot", "take gator", "take chompsalot", "open pen", "rescue gator", "rescue chompsalot", "grab gator", "steal gator"]
+priority = -1
+when = ["!flag:kings_distracted"]
+text = "BUBBA LEE: Uh-uh. Touch that pen and you're gator food, banana boy.\n@dim Four Swamp Kings are watching the pen. You need a distraction. Something gators would chase."
+
+[[action]]
+id = "touch_grass"
+at = ["district:palmetto_glades"]
+verbs = ["touch grass", "touch sawgrass", "touch the grass"]
+button = ""
+text = '''
+You pull over. You step into the sawgrass. You reach down, slowly, and touch it.
+It's warm. It's real. A bird calls. The wind moves across two million acres of green. No news cameras. No trailers. No photo.
+For the first time in weeks, you aren't thinking about her.
+'''
+effects = ["end:grass_toucher"]

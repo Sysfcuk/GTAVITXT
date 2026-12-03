@@ -1,0 +1,159 @@
+# ACT II: SOMEBODY. Build a crew, an empire, and find out where the real money is.
+
+[[crew]]
+id = "earl"
+name = "Earl"
+role = "Florida Man, boats & distractions"
+
+[[crew]]
+id = "tito"
+name = "Tito Two-Phones"
+role = "hacker"
+
+[[crew]]
+id = "neon"
+name = "DJ Neon"
+role = "inside man, fog machines"
+
+[[mission]]
+id = "gator_bait"
+act = 2
+title = "Gator Bait"
+giver = "earl"
+summary = "The Swamp Kings stole Earl's beloved alligator, Sir Chompsalot. Bring him home and Earl joins your crew."
+steps = [
+    "Buy gator chow at the Bait & Switch on Glades Highway.",
+    "Take an airboat from the Airboat Dock.",
+    "Distract the Swamp Kings at the Big Gator Ranch.",
+    "Free Sir Chompsalot.",
+    "Bring Sir Chompsalot home to Earl's trailer.",
+]
+reward = "EARL JOINS YOUR CREW. +15 REP"
+on_complete = ["recruit:earl", "rep+15", "notice+5", "news:Florida Man reunited with stolen alligator; alligator 'visibly emotional'"]
+
+[[mission]]
+id = "container_six"
+act = 2
+title = "Container VI"
+giver = "rosa"
+summary = "A mysterious container has been sitting in Port Gator for years. Everyone has waited for it. Nobody has opened it. Until now."
+steps = [
+    "Find Container VI in the Port Gator container yard.",
+    "Find bolt cutters. (Warehouse 9 on the docks?)",
+    "Cut the lock on Container VI.",
+    "Get the cargo past harbor patrol at the checkpoint: BRIBE them ($200) or SEND EARL.",
+]
+reward = "+$800  +15 REP"
+on_complete = ["cash+800", "rep+15", "notice+5", "news:Container VI finally opened after years of waiting; contains knockoff perfume 'Eau de Lucia'"]
+
+[[mission]]
+id = "two_phones"
+act = 2
+title = "Two Phones"
+giver = "tito"
+summary = "Tito Two-Phones' third phone is in the police evidence room. Get it back and the best hacker in Leonida works for you."
+steps = [
+    "Cause a distraction at Police HQ on Banker's Row.",
+    "Grab Tito's phone from the evidence room.",
+    "Bring the phone to Tito at Row Plaza.",
+]
+reward = "TITO JOINS YOUR CREW. +15 REP"
+on_complete = ["recruit:tito", "rep+15", "notice+5"]
+
+[[mission]]
+id = "empire"
+act = 2
+title = "Empire"
+giver = "rosa"
+summary = "A kingpin needs income. Buy two businesses: Suds City Laundromat ($500), the Gas 'n' Gulp ($350), the Bait & Switch ($400), or Club Velvet ($1200). They pay out every time you SLEEP."
+steps = ["Own two businesses."]
+reward = "+15 REP. Passive income!"
+on_complete = ["rep+15", "notice+10", "news:Mystery mogul buying up Vice City 'one sad business at a time'"]
+
+[[mission]]
+id = "blueprints"
+act = 2
+title = "Blueprints"
+giver = "tito"
+summary = "Billionaire Kingsley Pratt owns half of Leonida. Tito thinks Pratt's real money isn't where everyone thinks. He needs the blueprints from Pratt Tower to prove it."
+steps = [
+    "Get past the receptionist at Pratt Tower on Banker's Row. (She likes things that smell like a getaway.)",
+    "Get Tito into the server room for the blueprints.",
+    "Take the blueprints to Abuela Rosa.",
+]
+reward = "+20 REP. Coral Keys is open."
+on_complete = ["rep+20", "notice+10", "news:Couple robs Leonida Savings & Loan; vault turns out to be EMPTY", "set:keys_open", "set:act3"]
+
+[[trigger]]
+id = "gator_chow"
+when = ["mission:gator_bait=1", "item:gator_chow"]
+effects = ["advance:gator_bait"]
+
+[[trigger]]
+id = "gator_boat"
+when = ["mission:gator_bait=2", "flag:airboat_ready"]
+effects = ["advance:gator_bait"]
+
+[[trigger]]
+id = "gator_distract"
+when = ["mission:gator_bait=3", "flag:kings_distracted"]
+effects = ["advance:gator_bait"]
+
+[[trigger]]
+id = "gator_free"
+when = ["mission:gator_bait=4", "item:chompsalot"]
+effects = ["advance:gator_bait"]
+
+[[trigger]]
+id = "six_found"
+when = ["mission:container_six=1", "flag:saw_container"]
+effects = ["advance:container_six"]
+
+[[trigger]]
+id = "six_cutters"
+when = ["mission:container_six=2", "item:bolt_cutters"]
+effects = ["advance:container_six"]
+
+[[trigger]]
+id = "six_cutters_used"
+when = ["mission:container_six=2", "flag:container_open"]
+effects = ["advance:container_six"]
+
+[[trigger]]
+id = "six_open"
+when = ["mission:container_six=3", "flag:container_open"]
+effects = ["advance:container_six"]
+
+[[trigger]]
+id = "phones_alarm"
+when = ["mission:two_phones=1", "flag:alarm"]
+effects = ["advance:two_phones"]
+
+[[trigger]]
+id = "phones_grab"
+when = ["mission:two_phones=2", "item:tito_phone"]
+effects = ["advance:two_phones"]
+
+[[trigger]]
+id = "empire_built"
+when = ["mission:empire=1", "owned>=2"]
+effects = ["advance:empire"]
+
+[[trigger]]
+id = "blueprints_start"
+when = ["done:gator_bait", "done:container_six", "done:two_phones", "done:empire"]
+text = '''
+Your phone buzzes. Both of Tito's phones are calling you at once.
+TITO: Bro. BRO. I've been in Kingsley Pratt's emails. Pratt owns the Savings & Loan, Pratt Tower, half the cops. And every time somebody robs his bank, there's nothing in it. Nothing. Where's the money? I need the blueprints from Pratt Tower. Meet me there.
+'''
+effects = ["start:blueprints"]
+
+[[trigger]]
+id = "blueprints_up"
+when = ["mission:blueprints=1", "flag:upstairs"]
+effects = ["advance:blueprints"]
+
+[[trigger]]
+id = "blueprints_got"
+when = ["mission:blueprints=2", "item:blueprints"]
+effects = ["advance:blueprints"]

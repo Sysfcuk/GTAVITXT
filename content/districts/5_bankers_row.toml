@@ -1,0 +1,266 @@
+# BANKER'S ROW: downtown money. Police HQ, the Savings & Loan, Pratt Tower, a car lot.
+
+[[district]]
+id = "bankers_row"
+name = "Banker's Row"
+tagline = "Glass towers, old money, older crimes."
+hub = "row_plaza"
+words = ["bankers", "banker", "row", "downtown", "bank"]
+
+[[room]]
+id = "row_plaza"
+district = "bankers_row"
+name = "Row Plaza"
+short = "Plaza"
+map = [1, 1]
+card = "Banker's Row. The money never sleeps. It just launders."
+desc = '''
+A marble plaza between glass towers, with a fountain shaped like a dolphin spitting coins. Men in suits walk fast, talking into earpieces about synergy. Pratt Tower looms north. Police HQ is west. The Leonida Savings & Loan is east. Sunshine Autos glitters to the south. An ATM stands alone, humming.
+'''
+exits = { north = "pratt_tower", west = "police_hq", east = "savings_loan", south = "sunshine_autos" }
+details = { "fountain dolphin" = "A dolphin spitting coins. Mostly pennies. Somebody threw in a wedding ring. You don't take it. You think about it.", "atm machine" = "An old ATM. The screen says INSERT CARD. Beneath, someone has scratched: 'OR A CROWBAR.'" }
+
+[[room]]
+id = "police_hq"
+district = "bankers_row"
+name = "Police Headquarters"
+short = "Cops"
+map = [0, 1]
+desc = '''
+Vice City Police HQ: a fortress of beige. A waiting room full of people holding numbered tickets and regret. Wanted posters on the wall. A big red fire alarm by the door. Down the hall: a door marked EVIDENCE, guarded by a cop eating a donut very slowly.
+'''
+exits = { east = "row_plaza" }
+details = { "posters wanted" = "WANTED: a man who robbed a gas station with a banana. The sketch looks nothing like you. It looks like a banana.", "alarm fire" = "A red fire alarm: PULL IN CASE OF FIRE. Someone has written underneath: 'OR IN CASE OF ANYTHING.'", "evidence door" = "EVIDENCE. Behind it: everything the Vice City police have ever confiscated. Allegedly organized." }
+
+[[room]]
+id = "savings_loan"
+district = "bankers_row"
+name = "Leonida Savings & Loan"
+short = "Bank"
+map = [2, 1]
+desc = '''
+A grand old bank with columns, velvet ropes and a vault door the size of a garage. Tellers behind bulletproof glass. The vault door is wide open, which seems careless, until you notice that the vault is... empty? A bored guard yawns.
+'''
+exits = { west = "row_plaza" }
+details = { "vault door" = "A massive vault door, wide open. Inside: nothing. A single paperclip. Who would rob this place? (Ominous music.)", "tellers glass" = "The tellers look like they've been robbed so many times it's a hobby." }
+
+[[room]]
+id = "pratt_tower"
+district = "bankers_row"
+name = "Pratt Tower"
+short = "Tower"
+map = [1, 0]
+card = "Pratt Tower. 60 floors of tax strategy."
+desc = '''
+Kingsley Pratt's headquarters: sixty floors of mirrored glass and ego. A lobby of white marble. A gold statue of Pratt himself, slightly taller than he is in real life. Behind a desk, a receptionist with the energy of a closed door. The elevators to the upper floors need a keycard.
+'''
+exits = { south = "row_plaza" }
+details = { "statue gold pratt" = "A gold Kingsley Pratt pointing at the horizon. The plaque: 'VISIONARY. PATRIOT. NEVER INDICTED.'", "receptionist desk" = "She looks at you like you're a delivery that came to the wrong address. On her desk, a candle that says 'COCONUT GETAWAY.' She likes things that smell like getaways.", "elevators elevator" = "KEYCARD ACCESS ONLY. The keycards are, presumably, at the desk." }
+
+[[room]]
+id = "sunshine_autos"
+district = "bankers_row"
+name = "Sunshine Autos"
+short = "Autos"
+map = [1, 2]
+desc = '''
+A car lot with inflatable tube men, a banner that says SALE! SALE! SALE! and, on a trailer up front, a cigarette speedboat painted pink and teal: the SEA DEMON. $1500. A boat for a man who means business.
+'''
+exits = { north = "row_plaza" }
+details = { "boat speedboat sea demon" = "The SEA DEMON. Pink and teal, three engines, zero seatbelts. $1500. Built for one thing: getting away.", "tube men" = "The inflatable tube men flail in the wind. You know how they feel." }
+
+[[item]]
+id = "tito_phone"
+name = "Tito's third phone"
+words = ["phone", "third", "evidence"]
+desc = "A gold-plated phone in an evidence bag labeled 'TITO VEGA - THIRD PHONE - DO NOT LET HIM HAVE THIS.' It has 3,412 unread messages."
+
+[[item]]
+id = "blueprints"
+name = "the mansion blueprints"
+words = ["blueprints", "plans", "printout"]
+desc = "Blueprints of Pratt's Coral Keys mansion, printed in a hurry. You can't read blueprints. But there's a very big box under the house labeled VAULT, and another next to it labeled HOT TUB."
+
+[[npc]]
+id = "tito"
+name = "Tito Two-Phones"
+words = ["tito", "phones", "two", "vega", "hacker"]
+room = "row_plaza"
+here = "TITO \"TWO PHONES\" VEGA sits on the edge of the fountain, a phone in each hand, typing on both at once."
+desc = "Twenty-three, a hoodie in ninety-degree heat, and the best hacker in Leonida. He has a phone for business and a phone for pleasure. He had a third phone. Nobody knows what it was for."
+
+[[npc.talk]]
+when = ["flag:act2", "!started:two_phones"]
+text = '''
+TITO: You're the banana guy. Respect. Listen, I need help. The cops took my third phone. Everything's on it. EVERYTHING. If they crack it, a lot of people go down. Including, I'm not kidding, the mayor.
+TITO: It's in the evidence room at Police HQ. You need a distraction to get back there. Get me that phone and I'll hack anything you want. Banks. Towers. Her socials. Kidding. Unless.
+'''
+effects = ["start:two_phones"]
+
+[[npc.talk]]
+when = ["item:tito_phone"]
+text = '''
+TITO: My BABY! Three thousand unread! Okay. Okay. You're my guy. Whatever you need hacked, I'm on it. Two phones. Now three. Unstoppable.
+TITO: Also? I looked you up. Wanna know what your ex says about you? No? Fair.
+'''
+effects = ["take:tito_phone", "complete:two_phones"]
+
+[[npc.talk]]
+when = ["active:two_phones"]
+text = "TITO: Evidence room, Police HQ. Pull something. Distract somebody. Fire alarms are my favorite. Everyone runs outside and forgets their job."
+
+[[npc.talk]]
+when = ["active:blueprints"]
+text = "TITO: Pratt Tower. Get me past that receptionist and up to a server and I'll pull the mansion blueprints in ninety seconds. Sixty if I don't text my mom. She likes things that smell nice. The receptionist. Not my mom. Also my mom."
+
+[[npc.talk]]
+when = ["crew:tito"]
+text = [
+    "TITO: I did a little digging. Lucia's real. Jason's real. Their bank job? Real. You? You're on a lot of watchlists, bro. Like, a lot.",
+    "TITO: Want me to make your name trend? I can. I shouldn't. But I can.",
+]
+
+[[npc.talk]]
+text = "TITO: (typing on both phones without looking up) Not now, man. I'm in three group chats and a federal investigation."
+
+[[npc]]
+id = "reyes"
+name = "Capt. Dolores Reyes"
+words = ["reyes", "dolores", "captain", "cop", "officer"]
+room = "police_hq"
+here = "CAPTAIN DOLORES REYES stands by the front desk with a coffee, watching everybody like she knows exactly what they did."
+desc = "Thirty years on the force. Has arrested three mayors and a dolphin. Tired, sharp, and, word is, open to an arrangement."
+
+[[npc.talk]]
+when = ["heat>=1"]
+text = "CAPT. REYES: You're hot, kid. I can see it on you. For $100 I can make a few reports... wander off. BRIBE REYES. Or don't, and I'll see you real soon."
+
+[[npc.talk]]
+text = [
+    "CAPT. REYES: Lucia? Yeah, we're looking for her too. Her and her boyfriend. Get in line. A long line. Of mostly men like you.",
+    "CAPT. REYES: You're clean right now. Stay that way. Or don't. My pension's paid either way.",
+]
+
+[[npc]]
+id = "gary"
+name = "Gary"
+words = ["gary", "salesman", "dealer"]
+room = "sunshine_autos"
+here = "GARY, a car salesman in a shirt with more palm trees than the actual street, gives you finger-guns from across the lot."
+desc = "A salesman. Pure salesman. He has sold cars, boats, timeshares and once, a bridge. He's got a great feeling about you."
+
+[[npc.talk]]
+when = ["flag:act3", "!flag:boat"]
+text = "GARY: The SEA DEMON, my friend. Three engines. Pink. Teal. You want a getaway? This boat has gotten away from the Coast Guard so many times they sent it a fruit basket. $1500. BUY BOAT."
+
+[[npc.talk]]
+text = [
+    "GARY: My friend! You look like a man who needs a speedboat! No? Everyone needs a speedboat. You'll see.",
+    "GARY: Ladies love a boat, my friend. I sold one to a guy for exactly that reason. She was not impressed. But the boat was beautiful.",
+]
+
+[[action]]
+id = "pull_alarm"
+at = ["police_hq"]
+verbs = ["pull alarm", "pull fire alarm", "pull", "fire alarm", "set off alarm"]
+button = "PULL THE FIRE ALARM"
+when = ["active:two_phones", "!flag:alarm"]
+text = '''
+You pull the fire alarm. WAAAAANG WAAAAANG. Sprinklers. Shouting. Every cop in the building runs outside holding a coffee, including the donut guard.
+@dim The evidence room door is propped open. Nobody is watching.
+'''
+effects = ["set:alarm", "heat+1"]
+
+[[action]]
+id = "pull_alarm_early"
+at = ["police_hq"]
+verbs = ["pull alarm", "pull fire alarm", "pull", "fire alarm", "set off alarm"]
+priority = -1
+text = "Pull a fire alarm in a police station for no reason? You have a crush, not a death wish."
+
+[[action]]
+id = "grab_phone"
+at = ["police_hq"]
+verbs = ["take phone", "grab phone", "steal phone", "get phone", "search evidence", "enter evidence", "go evidence", "evidence"]
+button = "RAID THE EVIDENCE ROOM"
+when = ["flag:alarm", "!item:tito_phone", "!done:two_phones"]
+text = "You slip into the evidence room. Shelves of seized stuff: guns, cash, a jet ski, a full-size cardboard cutout of Lucia (seized from 'a fan'). You find a bag: TITO VEGA - THIRD PHONE. You also look at the cutout for one second too long. Then you run."
+effects = ["give:tito_phone", "rep+2"]
+
+[[action]]
+id = "bribe_reyes"
+at = ["police_hq"]
+verbs = ["bribe reyes", "bribe captain", "bribe cop", "bribe", "pay reyes"]
+button = "BRIBE REYES ($100)"
+when = ["heat>=1", "cash>=100"]
+text = "You leave an envelope on the desk. Reyes doesn't look at it. Then she's somehow holding it. Then it's gone. CAPT. REYES: Huh. Your file is... lost. Weird. Have a nice day."
+effects = ["cash-100", "heat=0"]
+
+[[action]]
+id = "rob_atm"
+at = ["row_plaza"]
+verbs = ["rob atm", "hack atm", "smash atm", "break atm", "atm"]
+button = "ROB THE ATM"
+when = ["!flag:atm_today", "flag:act2"]
+fail = "The ATM's been emptied for today (by you). Try tomorrow. Or don't. (SLEEP for a new day.)"
+text = [
+    "You kick the ATM in exactly the right spot. It coughs up $200 and a receipt that says 'THANK YOU FOR BANKING WITH US.' You're welcome.",
+    "You whisper something to the ATM. Nobody knows what. It spits out $200. Some say it's love.",
+]
+effects = ["set:atm_today", "cash+200", "heat+2", "rep+2"]
+
+[[action]]
+id = "rob_bank"
+at = ["savings_loan"]
+verbs = ["rob bank", "rob", "rob vault", "hold up", "stick up", "enter vault", "go vault"]
+text = "You march into the open vault, ready for crime. It's empty. A single paperclip. The guard, without looking up: 'Yeah, everyone does that. Money's never here. Don't know why they keep the door open. Tourism, I guess.'"
+
+[[action]]
+id = "receptionist_perfume"
+at = ["pratt_tower"]
+verbs = ["give perfume", "show perfume", "spray perfume", "use perfume", "offer perfume"]
+button = "GIVE HER THE PERFUME"
+when = ["item:perfume", "started:blueprints", "!flag:upstairs"]
+text = '''
+You set the bottle of Eau de Lucia on the desk. The receptionist sniffs it. Her face softens.
+RECEPTIONIST: Coconut... gasoline... bad decisions. It smells like a GETAWAY.
+@dim She slides a keycard across the desk without looking at you. "Floor fifty. Server room. I didn't see anything."
+'''
+effects = ["take:perfume", "set:upstairs"]
+
+[[action]]
+id = "receptionist_bribe"
+at = ["pratt_tower"]
+verbs = ["bribe receptionist", "bribe", "pay receptionist"]
+button = "BRIBE HER ($300)"
+when = ["started:blueprints", "!flag:upstairs", "cash>=300"]
+text = "You slide $300 across the marble. She slides a keycard back. The whole thing takes four seconds and nobody makes eye contact. Corporate America."
+effects = ["cash-300", "set:upstairs"]
+
+[[action]]
+id = "receptionist_talk"
+at = ["pratt_tower"]
+verbs = ["talk receptionist", "ask receptionist", "talk to receptionist", "hi receptionist"]
+text = "RECEPTIONIST: Do you have an appointment? No. Do you have a reason to be here? No. Do you smell like money? ...Unfortunately, no. Goodbye."
+
+[[action]]
+id = "hack_server"
+at = ["pratt_tower"]
+verbs = ["hack server", "hack", "go up", "use keycard", "take elevator", "up", "elevator", "get blueprints", "steal blueprints"]
+button = "UP TO THE SERVER ROOM"
+when = ["flag:upstairs", "crew:tito", "!item:blueprints", "!done:blueprints"]
+text = '''
+You ride the elevator to floor fifty with Tito on speakerphone, two phones going at once. A server room the temperature of a meat locker.
+TITO: Plug me in. ...I'm in. Oh, Pratt. Your password is "password1"? Kingsley. Kingsley, Kingsley, Kingsley.
+@dim The printer hums. Out come the blueprints to Pratt's mansion in Coral Keys.
+'''
+effects = ["give:blueprints", "heat+1", "rep+3"]
+
+[[action]]
+id = "buy_boat"
+at = ["sunshine_autos"]
+verbs = ["buy boat", "buy sea demon", "buy speedboat", "buy demon"]
+button = "BUY THE SEA DEMON ($1500)"
+when = ["flag:act3", "!flag:boat", "cash>=1500"]
+text = "GARY: SOLD! To the man in the — is that a LUCHIA tattoo? Doesn't matter! SOLD! The Sea Demon is yours. It's already in the water at the yacht club. Don't ask how. I'm Gary."
+effects = ["cash-1500", "set:boat", "rep+5", "cutscene:car|THE SEA DEMON|three engines, zero regrets"]

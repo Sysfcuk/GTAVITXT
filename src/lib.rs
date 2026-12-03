@@ -1,15 +1,15 @@
 //! Grand Theft Simp VI -- a text adventure that renders itself onto a browser
-//! canvas. Rust owns the game, the terminal (scrollback, word-wrap, typewriter
-//! effect, input line, history) and all drawing; the JavaScript shim only
-//! forwards keyboard events and exposes a few canvas primitives.
+//! canvas. The story lives in `content/*.toml` and is run by `engine`; this
+//! file owns the terminal and all drawing. The JavaScript shim forwards input,
+//! exposes a few canvas primitives, plays cutscenes and stores saves.
 
-pub mod game;
+pub mod engine;
 pub mod term;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
-    use crate::game::{Game, Line, Room, Style, ALL_ROOMS, SIMP_REQUIRED};
-    use crate::term::{Key, Term};
+    use crate::engine::{Engine, Line, Style};
+    use crate::term::{wrap, Key, Term};
     use std::cell::RefCell;
 
     #[link(wasm_import_module = "env")]
@@ -20,27 +20,26 @@ mod wasm {
     }
 
     struct App {
-        game: Game,
+        game: Engine,
         term: Term,
         width: f32,
         height: f32,
         cell_w: f32,
         cell_h: f32,
         last_t: f64,
-        ui: String,
-        map_hits: Vec<(Room, f32, f32, f32, f32)>,
+        /// Strings handed to JS (ui state, cutscene, save); read with `out_len()`.
+        out: String,
+        /// Bytes JS writes into (a save to load).
+        inbox: Vec<u8>,
+        map_hits: Vec<(usize, f32, f32, f32, f32)>,
     }
 
     thread_local! {
         static APP: RefCell<Option<App>> = const { RefCell::new(None) };
     }
 
-    fn with_app(f: impl FnOnce(&mut App)) {
-        APP.with(|a| {
-            if let Some(app) = a.borrow_mut().as_mut() {
-                f(app);
-            }
-        });
+    fn with_app<R: Default>(f: impl FnOnce(&mut App) -> R) -> R {
+        APP.with(|a| a.borrow_mut().as_mut().map(f).unwrap_or_default())
     }
 
     fn color(style: Style) -> u32 {
@@ -53,6 +52,7 @@ mod wasm {
             Style::Warn => 0xFFC857FF,
             Style::Ending => 0xFF6EC7FF,
             Style::Echo => 0xB8A6FFFF,
+            Style::News => 0x6EE7FFFF,
         }
     }
 
@@ -69,9 +69,14 @@ mod wasm {
         app.term.push(lines);
     }
 
+    fn hand_out(app: &mut App, s: String) -> *const u8 {
+        app.out = s;
+        app.out.as_ptr()
+    }
+
     #[no_mangle]
     pub extern "C" fn init(seed: u32) {
-        let mut game = Game::new(seed as u64 ^ 0x9E37_79B9_7F4A_7C15);
+        let mut game = Engine::new(seed as u64 ^ 0x9E37_79B9_7F4A_7C15);
         let mut term = Term::new();
         term.push(std::mem::take(&mut game.out));
         APP.with(|a| {
@@ -83,7 +88,8 @@ mod wasm {
                 cell_w: 9.0,
                 cell_h: 18.0,
                 last_t: 0.0,
-                ui: String::new(),
+                out: String::new(),
+                inbox: Vec::new(),
                 map_hits: Vec::new(),
             })
         });
@@ -129,49 +135,84 @@ mod wasm {
         });
     }
 
-    /// Rebuilds the tap-button state and returns a pointer to it: one entry per
-    /// line, exits prefixed with '@'. Read `ui_state_len()` bytes after calling.
+    /// Length of the last string returned by `ui_state`, `take_cutscene` or `save`.
+    #[no_mangle]
+    pub extern "C" fn out_len() -> usize {
+        with_app(|app| app.out.len())
+    }
+
+    /// Tap-button state: one entry per line, exits prefixed with '@'.
     #[no_mangle]
     pub extern "C" fn ui_state() -> *const u8 {
-        let mut ptr = std::ptr::null();
-        with_app(|app| {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else { return std::ptr::null() };
             let mut s = String::new();
             for e in app.game.exits() {
-                s.push('@');
-                s.push_str(e);
-                s.push('\n');
+                s += &format!("@{e}\n");
             }
             for c in app.game.suggestions() {
-                s.push_str(&c);
-                s.push('\n');
+                s += &format!("{c}\n");
             }
-            app.ui = s;
-            ptr = app.ui.as_ptr();
-        });
-        ptr
+            hand_out(app, s)
+        })
     }
 
+    /// The next cutscene spec ("kind|arg|..."), or null when none is queued.
     #[no_mangle]
-    pub extern "C" fn ui_state_len() -> usize {
-        let mut n = 0;
-        with_app(|app| n = app.ui.len());
-        n
+    pub extern "C" fn take_cutscene() -> *const u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            match app.game.take_cutscene() {
+                Some(c) => hand_out(app, c),
+                None => std::ptr::null(),
+            }
+        })
     }
 
-    /// The next cutscene to play, or 0 when none is queued.
-    #[no_mangle]
-    pub extern "C" fn take_cutscene() -> u32 {
-        let mut id = 0;
-        with_app(|app| id = app.game.take_cutscene());
-        id
-    }
-
-    /// Effect events since the last call (FX_* bit flags from the game).
+    /// Effect events since the last call (FX_* bit flags from the engine).
     #[no_mangle]
     pub extern "C" fn take_fx() -> u32 {
-        let mut fx = 0;
-        with_app(|app| fx = app.game.take_fx());
-        fx
+        with_app(|app| app.game.take_fx())
+    }
+
+    /// The current game as text, for localStorage.
+    #[no_mangle]
+    pub extern "C" fn save() -> *const u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else { return std::ptr::null() };
+            let s = app.game.save();
+            hand_out(app, s)
+        })
+    }
+
+    /// A buffer of `len` bytes for JS to write a save into before `load`.
+    #[no_mangle]
+    pub extern "C" fn inbox(len: usize) -> *mut u8 {
+        APP.with(|a| {
+            let mut a = a.borrow_mut();
+            let Some(app) = a.as_mut() else { return std::ptr::null_mut() };
+            app.inbox = vec![0; len];
+            app.inbox.as_mut_ptr()
+        })
+    }
+
+    /// Load the save in the inbox. Returns 1 on success.
+    #[no_mangle]
+    pub extern "C" fn load() -> u32 {
+        with_app(|app| {
+            let src = String::from_utf8_lossy(&app.inbox).into_owned();
+            if app.game.load(&src) {
+                app.term = Term::new();
+                flush_game_output(app);
+                app.term.flush();
+                1
+            } else {
+                0
+            }
+        })
     }
 
     /// A tap or click at canvas coordinates. Tapping an adjacent room on the
@@ -179,35 +220,21 @@ mod wasm {
     /// Returns 1 if the map handled it.
     #[no_mangle]
     pub extern "C" fn click(x: f32, y: f32) -> u32 {
-        let mut handled = 0;
         with_app(|app| {
             let hit = app
                 .map_hits
                 .iter()
                 .find(|&&(_, rx, ry, rw, rh)| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)
                 .map(|&(r, ..)| r);
-            let Some(room) = hit else { return };
-            handled = 1;
-            let here = app.game.room;
-            let cmd = if room == here {
-                Some("look".to_string())
-            } else {
-                here.neighbors().iter().find(|&&(_, n)| n == room).map(|&(d, _)| d.to_string())
-            };
+            let Some(room) = hit else { return 0 };
             app.term.flush();
-            match cmd {
-                Some(c) => {
-                    app.game.command(&c);
-                    let lines = std::mem::take(&mut app.game.out);
-                    app.term.push(lines);
-                }
-                None => app.term.push(vec![
-                    Line { text: "That's not next door. Follow the roads on the map.".into(), style: Style::Dim },
-                    Line { text: String::new(), style: Style::Normal },
-                ]),
+            if !app.game.walk_to(room) {
+                app.game.out.push(Line::new("That's not next door. Follow the roads on the map.", Style::Dim));
+                app.game.out.push(Line::new("", Style::Normal));
             }
-        });
-        handled
+            flush_game_output(app);
+            1
+        })
     }
 
     /// Finish the typewriter animation immediately.
@@ -256,14 +283,14 @@ mod wasm {
         let input_y = h - ch * 1.8;
         let wide = w >= 860.0 && h >= 420.0;
         let (text_w, text_top, map, panel) = if wide {
-            let pw = (w * 0.3).clamp(260.0, 360.0);
+            let pw = (w * 0.3).clamp(270.0, 370.0);
             let px = w - pw;
             let panel = Area { x: px, y: status_h, w: pw, h: input_y - ch * 0.4 - status_h };
-            let map = Area { x: px + pad_x, y: status_h + ch * 2.4, w: pw - pad_x * 2.0, h: (pw - pad_x * 2.0) * 0.62 };
+            let map = Area { x: px + pad_x, y: status_h + ch * 2.4, w: pw - pad_x * 2.0, h: (pw - pad_x * 2.0) * 0.58 };
             (px, status_h + ch * 0.5, map, Some(panel))
         } else {
-            let band_h = (ch * 5.0).min(h * 0.2);
-            let map = Area { x: pad_x, y: status_h + ch * 0.5, w: w - pad_x * 2.0, h: band_h - ch * 0.6 };
+            let band_h = (ch * 5.6).min(h * 0.22);
+            let map = Area { x: pad_x, y: status_h + ch * 1.4, w: w - pad_x * 2.0, h: band_h - ch * 1.5 };
             (w, status_h + band_h + ch * 0.4, map, None)
         };
         let cols = (((text_w - pad_x * 2.0) / cw).floor() as usize).max(20);
@@ -286,112 +313,74 @@ mod wasm {
         (rgb << 8) | (a.clamp(0.0, 1.0) * 255.0) as u32
     }
 
-    fn map_cell(room: Room) -> (f32, f32) {
-        match room {
-            Room::Beach => (1.0, 0.0),
-            Room::Pier => (2.0, 0.0),
-            Room::Tattoo => (0.0, 1.0),
-            Room::Strip => (1.0, 1.0),
-            Room::GasStation => (2.0, 1.0),
-            Room::Motel => (3.0, 1.0),
-            Room::Basement => (1.0, 2.0),
-            Room::Gym => (2.0, 2.0),
-        }
-    }
-
-    fn map_label(room: Room) -> &'static str {
-        match room {
-            Room::Basement => "Home",
-            Room::Strip => "Strip",
-            Room::Beach => "Beach",
-            Room::Pier => "Pier",
-            Room::GasStation => "Gas",
-            Room::Gym => "Gym",
-            Room::Tattoo => "Tattoo",
-            Room::Motel => "Motel",
-        }
-    }
-
+    /// The district map: a 4x3 grid; each room sits at its `map` cell.
     fn draw_map(app: &mut App, a: &Area, t_ms: f64) {
+        const COLS: f32 = 4.0;
+        const ROWS: f32 = 3.0;
         let (cw, ch) = (app.cell_w, app.cell_h);
-        let g = &app.game;
+        let view = app.game.map_view();
         let gap_x = (a.w * 0.06).max(6.0);
         let gap_y = (a.h * 0.12).max(5.0);
-        let bw = (a.w - gap_x * 3.0) / 4.0;
-        let bh = ((a.h - gap_y * 2.0) / 3.0).max(ch * 1.1);
-        let pos = |r: Room| {
-            let (c, row) = map_cell(r);
-            (a.x + c * (bw + gap_x), a.y + row * (bh + gap_y))
-        };
-        let known = |r: Room| g.visited(r) || r.neighbors().iter().any(|&(_, n)| g.visited(n));
+        let bw = (a.w - gap_x * (COLS - 1.0)) / COLS;
+        let bh = ((a.h - gap_y * (ROWS - 1.0)) / ROWS).max(ch * 1.1);
+        // Centre narrow districts.
+        let used = view.rooms.iter().map(|r| r.x).max().unwrap_or(0) as f32 + 1.0;
+        let off = ((COLS - used.max(3.0)) / 2.0).floor().max(0.0);
+        let pos = |x: i32, y: i32| (a.x + (x as f32 + off) * (bw + gap_x), a.y + y as f32 * (bh + gap_y));
+        let find = |idx: usize| view.rooms.iter().find(|r| r.idx == idx);
 
-        // roads between rooms
-        for &r in ALL_ROOMS.iter() {
-            for (_, n) in r.neighbors() {
-                if r.index() > n.index() || !known(r) || !known(n) {
-                    continue;
-                }
-                let (x1, y1) = pos(r);
-                let (x2, y2) = pos(n);
-                let both = g.visited(r) && g.visited(n);
-                let col = if both { 0x2DE2E6B0 } else { 0x9A92BE50 };
-                let t = 3.0;
-                if (y1 - y2).abs() < 0.5 {
-                    let (xa, xb) = (x1.min(x2) + bw, x1.max(x2));
-                    rect(xa, y1 + bh / 2.0 - t / 2.0, xb - xa, t, col);
-                } else {
-                    let (ya, yb) = (y1.min(y2) + bh, y1.max(y2));
-                    rect(x1 + bw / 2.0 - t / 2.0, ya, t, yb - ya, col);
-                }
-            }
+        for &(ra, rb) in &view.links {
+            let (Some(r1), Some(r2)) = (find(ra), find(rb)) else { continue };
+            let (x1, y1) = pos(r1.x, r1.y);
+            let (x2, y2) = pos(r2.x, r2.y);
+            let col = if r1.visited && r2.visited { 0x2DE2E6B0 } else { 0x9A92BE50 };
+            let t = 3.0;
+            let (cx1, cy1) = (x1 + bw / 2.0, y1 + bh / 2.0);
+            let (cx2, cy2) = (x2 + bw / 2.0, y2 + bh / 2.0);
+            // horizontal leg at y1, then vertical leg at x2
+            rect(cx1.min(cx2), cy1 - t / 2.0, (cx2 - cx1).abs(), t, col);
+            rect(cx2 - t / 2.0, cy1.min(cy2), t, (cy2 - cy1).abs(), col);
         }
 
         app.map_hits.clear();
-        let ready = g.simp >= SIMP_REQUIRED && !g.is_over();
-        for &r in ALL_ROOMS.iter() {
-            if !known(r) {
-                continue;
-            }
-            let (x, y) = pos(r);
-            let current = r == g.room;
-            let visited = g.visited(r);
-            let max_chars = ((bw - cw * 0.6) / cw).floor().max(1.0) as usize;
-            let (fill, border, label_col, label) = if current {
+        let max_chars = ((bw - cw * 0.6) / cw).floor().max(1.0) as usize;
+        for r in &view.rooms {
+            let (x, y) = pos(r.x, r.y);
+            let (fill, border, label_col, label) = if r.current {
                 let p = pulse(t_ms, 260.0);
-                (with_alpha(0xFF4FA3, 0.75 + 0.25 * p), 0xFFFFFFFF, 0x1A0B2EFF, map_label(r))
-            } else if visited {
-                (0x2DE2E61F, 0x2DE2E6D0, 0xBFFCFFFF, map_label(r))
+                (with_alpha(0xFF4FA3, 0.75 + 0.25 * p), 0xFFFFFFFF, 0x1A0B2EFF, r.label.as_str())
+            } else if r.visited {
+                (0x2DE2E61F, 0x2DE2E6D0, 0xBFFCFFFF, r.label.as_str())
             } else {
                 (0x0000004D, 0x9A92BE80, 0x9A92BEB0, "???")
             };
             rect(x, y, bw, bh, fill);
-            outline(x, y, bw, bh, if current { 2.0 } else { 1.0 }, border);
-            if r == Room::Motel && ready && !current {
-                let p = pulse(t_ms, 180.0);
-                outline(x - 3.0, y - 3.0, bw + 6.0, bh + 6.0, 2.0, with_alpha(0xFF4FA3, 0.4 + 0.6 * p));
+            outline(x, y, bw, bh, if r.current { 2.0 } else { 1.0 }, border);
+            if r.hub && !r.current {
+                rect(x + bw - 7.0, y + 3.0, 4.0, 4.0, 0xFFC857FF);
             }
-            let mut lab: String = label.chars().take(max_chars).collect();
-            if r == Room::Motel && ready && lab.len() + 3 <= max_chars {
-                lab.push_str(" <3");
-            }
+            let lab: String = label.chars().take(max_chars).collect();
             let tx = x + (bw - lab.chars().count() as f32 * cw) / 2.0;
             let ty = y + (bh - ch) / 2.0;
             text(&lab, tx, ty, label_col, true);
-            if current && (t_ms / 400.0) as i64 % 2 == 0 {
+            if r.current && (t_ms / 400.0) as i64 % 2 == 0 {
                 rect(x + 4.0, y + 4.0, 5.0, 5.0, 0xFFFFFFFF);
             }
-            app.map_hits.push((r, x, y, bw, bh));
+            app.map_hits.push((r.idx, x, y, bw, bh));
         }
+        let name = view.district.to_uppercase();
+        text(&name, a.x + off * (bw + gap_x), a.y - ch * 1.25, 0x2DE2E6FF, true);
     }
 
-    fn rank(simp: i32) -> &'static str {
-        match simp {
-            0..=9 => "Normal Person",
-            10..=29 => "Casual Admirer",
-            30..=49 => "Reply Guy",
-            50..=74 => "Down Bad",
-            75..=94 => "Professional Simp",
-            _ => "LEGENDARY SIMP",
+    fn stars(x: f32, y: f32, size: f32, n: i64, max: i64, t_ms: f64) {
+        for i in 0..max {
+            let on = i < n;
+            let col = if on { with_alpha(0xFF5A5A, 0.7 + 0.3 * pulse(t_ms, 120.0)) } else { 0xFFFFFF30 };
+            let cx = x + i as f32 * size * 1.25;
+            // a chunky little star: plus sign + centre
+            rect(cx + size * 0.35, y, size * 0.3, size, col);
+            rect(cx, y + size * 0.35, size, size * 0.3, col);
+            rect(cx + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6, col);
         }
     }
 
@@ -402,51 +391,99 @@ mod wasm {
         rect(p.x, p.y, p.w, p.h, 0x0A021466);
         rect(p.x, p.y, 2.0, p.h, 0xFF4FA399);
         let x = p.x + pad;
-        text("VICE CITY", x, p.y + ch * 0.8, 0x2DE2E6FF, true);
-        let mut y = map_bottom + ch * 1.2;
-
-        // simp gauge
-        text("SIMP METER", x, y, 0xFF4FA3FF, true);
-        y += ch * 1.2;
         let gw = p.w - pad * 2.0;
-        let gh = ch * 0.9;
-        rect(x, y, gw, gh, 0x00000080);
-        let segs = 20;
-        let filled = (g.simp as f32 / 100.0 * segs as f32).round() as usize;
-        let sw = gw / segs as f32;
-        for i in 0..filled {
-            let k = i as f32 / (segs - 1) as f32;
-            // teal -> pink
-            let r = (0x2D as f32 + (0xFF - 0x2D) as f32 * k) as u32;
-            let gg = (0xE2 as f32 + (0x4F as f32 - 0xE2 as f32) * k) as u32;
-            let b = (0xE6 as f32 + (0xA3 as f32 - 0xE6 as f32) * k) as u32;
-            rect(x + i as f32 * sw + 1.0, y + 2.0, sw - 2.0, gh - 4.0, (r << 24) | (gg << 16) | (b << 8) | 0xFF);
-        }
-        let mx = x + gw * SIMP_REQUIRED as f32 / 100.0;
-        rect(mx - 1.0, y - 3.0, 2.0, gh + 6.0, with_alpha(0xFFFFFF, 0.6 + 0.4 * pulse(t_ms, 300.0)));
-        outline(x, y, gw, gh, 1.0, 0xFF4FA3AA);
-        y += gh + ch * 0.5;
-        text(&format!("{}%  {}", g.simp, rank(g.simp)), x, y, 0xE8E6F2FF, false);
-        y += ch * 1.6;
+        let cols = (gw / cw).floor() as usize;
+        let mut y = map_bottom + ch * 0.9;
+        let bottom = p.y + p.h - ch * 1.4;
 
-        text(&format!("CASH  ${}", g.cash), x, y, 0x7CFFB2FF, true);
-        y += ch * 1.6;
-
-        text("INVENTORY", x, y, 0x2DE2E6FF, true);
-        y += ch * 1.2;
-        let items = g.inventory_labels();
-        let bottom = p.y + p.h - ch * 1.6;
-        if items.is_empty() {
-            text("Nothing but feelings", x, y, 0x9A92BEFF, false);
-        }
-        for it in items {
-            if y > bottom - ch {
-                break;
+        for s in g.hud() {
+            match s.kind.as_str() {
+                "bar" => {
+                    text(&format!("{} {}%", s.label.to_uppercase(), s.value), x, y, s.color << 8 | 0xFF, true);
+                    y += ch * 1.15;
+                    let gh = ch * 0.8;
+                    rect(x, y, gw, gh, 0x00000080);
+                    let segs = 20;
+                    let filled = (s.value as f32 / s.max.max(1) as f32 * segs as f32).round() as usize;
+                    let sw = gw / segs as f32;
+                    for i in 0..filled {
+                        let k = i as f32 / (segs - 1) as f32;
+                        let r = (0x2D as f32 + (0xFF - 0x2D) as f32 * k) as u32;
+                        let gg = (0xE2 as f32 + (0x4F as f32 - 0xE2 as f32) * k) as u32;
+                        let b = (0xE6 as f32 + (0xA3 as f32 - 0xE6 as f32) * k) as u32;
+                        rect(x + i as f32 * sw + 1.0, y + 2.0, sw - 2.0, gh - 4.0, (r << 24) | (gg << 16) | (b << 8) | 0xFF);
+                    }
+                    outline(x, y, gw, gh, 1.0, with_alpha(s.color, 0.7));
+                    y += gh + ch * 0.6;
+                }
+                "stars" => {
+                    text(&s.label.to_uppercase(), x, y, s.color << 8 | 0xFF, true);
+                    stars(x + (s.label.len() as f32 + 1.0) * cw, y + ch * 0.15, ch * 0.7, s.value, s.max, t_ms);
+                    y += ch * 1.3;
+                }
+                "money" => {
+                    text(&format!("{}  ${}", s.label.to_uppercase(), s.value), x, y, s.color << 8 | 0xFF, true);
+                    y += ch * 1.3;
+                }
+                _ => {
+                    let extra = if s.label == "Rep" { format!("  {}", g.rank()) } else { String::new() };
+                    text(&format!("{}  {}{}", s.label.to_uppercase(), s.value, extra), x, y, s.color << 8 | 0xFF, true);
+                    y += ch * 1.3;
+                }
             }
-            text(&format!("* {}", it), x, y, 0xE8E6F2FF, false);
-            y += ch;
+        }
+
+        if let Some((title, step)) = g.active_objective() {
+            y += ch * 0.3;
+            text(&title.to_uppercase(), x, y, 0xFF4FA3FF, true);
+            y += ch * 1.1;
+            for l in wrap(&step, cols).into_iter().take(4) {
+                if y > bottom - ch {
+                    break;
+                }
+                text(&l, x, y, 0xE8E6F2FF, false);
+                y += ch;
+            }
+        }
+
+        let crew = g.crew_names();
+        if !crew.is_empty() && y < bottom - ch * 2.0 {
+            y += ch * 0.4;
+            for l in wrap(&format!("CREW: {}", crew.join(", ")), cols).into_iter().take(2) {
+                text(&l, x, y, 0x7CFFB2FF, false);
+                y += ch;
+            }
+        }
+
+        if y < bottom - ch * 2.0 {
+            y += ch * 0.4;
+            text("POCKETS", x, y, 0x2DE2E6FF, true);
+            y += ch * 1.1;
+            for it in g.inventory_names() {
+                if y > bottom - ch {
+                    break;
+                }
+                let s: String = format!("* {it}").chars().take(cols).collect();
+                text(&s, x, y, 0xE8E6F2FF, false);
+                y += ch;
+            }
         }
         text("Tap a room to walk there", x, bottom, 0x9A92BEB0, false);
+    }
+
+    fn status_line(app: &App, cols: usize) -> String {
+        let g = &app.game;
+        let notice = g.stat("notice");
+        let heat = g.stat("heat").clamp(0, 5) as usize;
+        let room = g.room_name();
+        let wanted = format!("{}{}", "*".repeat(heat), "-".repeat(5 - heat));
+        let left = format!("LUCIA {notice:>3}%  {wanted}  ${}", g.stat("cash"));
+        let fit = |l: &str, r: &str| {
+            (l.len() + r.len() + 2 <= cols).then(|| format!("{l}{}{r}", " ".repeat(cols - l.len() - r.len())))
+        };
+        fit(&left, room)
+            .or_else(|| fit(&left, ""))
+            .unwrap_or_else(|| format!("LUCIA {notice}% {wanted} ${}", g.stat("cash")))
     }
 
     fn draw(app: &mut App, t_ms: f64) {
@@ -467,33 +504,16 @@ mod wasm {
 
         // ---- status bar
         rect(0.0, 0.0, w, l.status_h, 0xFF4FA3E6);
-        let g = &app.game;
-        let filled = (g.simp / 10) as usize;
-        let bar = format!("[{}{}]", "#".repeat(filled), "-".repeat(10 - filled));
-        let left = format!("SIMP {} {:>3}%", bar, g.simp);
-        let right = format!("${}  @ {}", g.cash, g.room.name());
-        let cols = full_cols;
-        let status = if left.len() + right.len() + 3 <= cols {
-            format!("{}{}{}", left, " ".repeat(cols - left.len() - right.len()), right)
-        } else {
-            // narrow screens: drop the bar graphic, keep money and location
-            let left = format!("SIMP {}%", g.simp);
-            let right = format!("${} @ {}", g.cash, g.room.name());
-            if left.len() + right.len() + 2 <= cols {
-                format!("{}{}{}", left, " ".repeat(cols - left.len() - right.len()), right)
-            } else {
-                format!("{} ${}", left, g.cash)
-            }
-        };
+        let status = status_line(app, full_cols);
         text(&status, l.text_x, ch * 0.2, 0x1A0B2EFF, true);
-        if g.simp >= SIMP_REQUIRED && !g.is_over() {
-            rect(0.0, l.status_h, w, 2.0, with_alpha(0x2DE2E6, 0.4 + 0.6 * pulse(t_ms, 300.0)));
+        if app.game.stat("heat") >= 3 && !app.game.is_over() {
+            rect(0.0, l.status_h, w, 2.0, with_alpha(0xFF5A5A, 0.4 + 0.6 * pulse(t_ms, 150.0)));
         }
 
         // ---- scrollback
         let visible = app.term.visible_rows(l.cols, l.body_rows);
         for (i, (s, style)) in visible.iter().enumerate() {
-            let bold = matches!(style, Style::Title | Style::Ending);
+            let bold = matches!(style, Style::Title | Style::Ending | Style::News);
             text(s, l.text_x, l.text_top + i as f32 * ch, color(*style), bold);
         }
         if app.term.scroll_offset() > 0 {

@@ -1,0 +1,153 @@
+# CORAL KEYS: the islands of the rich. Pratt's mansion, the yacht club. Opens in Act III.
+
+[[district]]
+id = "coral_keys"
+name = "Coral Keys"
+tagline = "Where money goes to tan."
+hub = "causeway"
+words = ["coral", "keys", "island", "islands", "mansion"]
+when = ["flag:keys_open"]
+fail = "A guard at the causeway gate looks at your dentist's Stallion and laughs for a full minute. Coral Keys is for people who matter. You'll need a reason to be there."
+
+[[room]]
+id = "causeway"
+district = "coral_keys"
+name = "Coral Keys Causeway"
+short = "Bridge"
+map = [0, 1]
+card = "Coral Keys. Population: 312. Net worth: yes."
+desc = '''
+A long white bridge over water so blue it looks photoshopped. Yachts glide underneath. Every car here costs more than the Pink Flamingo Motel. The road splits: north to the Pratt mansion gates, east to the Coral Keys Yacht Club.
+'''
+exits = { north = "mansion_gate", east = "yacht_club" }
+details = { "yachts water" = "A yacht passes with a helicopter on it. The helicopter has a smaller yacht on it." }
+
+[[room]]
+id = "yacht_club"
+district = "coral_keys"
+name = "Coral Keys Yacht Club"
+short = "Yachts"
+map = [1, 1]
+desc = '''
+Marina, white tablecloths, men in boat shoes who have never been on a boat. At the end of the dock, Pratt's yacht, the INDICTMENT-FREE, and tied behind it a sleek little tender with the keys in it. Rich people leave keys in everything. It's how you know they're rich.
+'''
+exits = { west = "causeway" }
+details = { "yacht pratt indictment" = "The INDICTMENT-FREE. Three decks, a waterslide, and a lifeboat that's nicer than your motel.", "tender boat" = "A sleek white tender, keys in the ignition. Built to whisk rich people away from problems. Or toward them." }
+
+[[room]]
+id = "mansion_gate"
+district = "coral_keys"
+name = "Pratt Mansion Gates"
+short = "Gates"
+map = [0, 0]
+desc = '''
+Gold gates twenty feet high, topped with gold pineapples. Beyond them, a white mansion glowing like a cruise ship. Bass thumps from inside. Valets park Lamborghinis. A man with a clipboard and a headset guards the list: the only thing between you and the party.
+'''
+exits = { south = "causeway", in = { to = "mansion_party", when = ["flag:on_list"], fail = "CLIPBOARD MAN: Name? ...Not on the list. Not now. Not ever. Goodbye.\n@dim You need to be on the list. DJ Neon is spinning tonight: he might know a way." } }
+details = { "gates pineapples gold" = "Gold pineapples. A symbol of hospitality. Ironic, given the armed guards.", "clipboard man list" = "He holds the clipboard like it's the nuclear codes. It might be." }
+
+[[room]]
+id = "mansion_party"
+district = "coral_keys"
+name = "Pratt's Party"
+short = "Party"
+map = [1, 0]
+card = "Kingsley Pratt's Summer Soiree. Dress: linen. Morals: optional."
+desc = '''
+The party of the year. Champagne fountains, a live flamingo walking around in a tiny bow tie, an infinity pool with a DJ on a floating platform. Billionaires, influencers, and at least three senators in Hawaiian shirts. A staircase behind a velvet rope leads DOWN.
+'''
+exits = { out = "mansion_gate", down = { to = "vault_hall", when = ["flag:vault_code"], fail = "A guard at the top of the stairs: 'Private. Vault access only. Code required.' He taps the keypad. You need the vault code. Pratt loves to brag. Maybe talk to him." } }
+details = { "flamingo bow tie" = "A flamingo in a bow tie. It looks at you like it knows you're not supposed to be here. It's not wrong.", "pool infinity" = "An infinity pool. You stare into it. Infinity stares back.", "staircase stairs rope" = "A staircase down, behind a velvet rope and a guard with a keypad. The vault." }
+
+[[room]]
+id = "vault_hall"
+district = "coral_keys"
+name = "The Vault"
+short = "Vault"
+map = [2, 0]
+desc = '''
+Under the mansion: a marble hall lit pink by neon strips, ending at a round vault door ten feet across. Behind the glass porthole, stacked to the ceiling: cash, gold, art, a hot tub. This is it. The real money of Leonida.
+'''
+exits = { up = "mansion_party" }
+
+[[npc]]
+id = "pratt"
+name = "Kingsley Pratt"
+words = ["pratt", "kingsley", "host", "billionaire"]
+room = "mansion_party"
+here = "KINGSLEY PRATT, billionaire, holds court by the champagne fountain in a white tux, laughing at his own jokes before he tells them."
+desc = "The richest man in Leonida. A tan the color of a briefcase. Teeth so white they're visible from space. Has never been indicted. Has been 'looked into' 146 times."
+
+[[npc.talk]]
+when = ["mission:big_score=2"]
+text = '''
+KINGSLEY PRATT: Love the suit! Linen! Bold! Are you in real estate? You look like you're in real estate.
+KINGSLEY PRATT: You want to know my secret? Security. My vault code? Nobody will ever guess it. It's my birthday. ...Backwards. Ha! June 6th! Six, six, backwards! Ha! Champagne?
+@dim He wanders off. You quietly note: the vault code is 6-6.
+'''
+effects = ["set:vault_code", "advance:big_score"]
+
+[[npc.talk]]
+text = [
+    "KINGSLEY PRATT: Great party, right? I paid for all of it. With money. MY money. Ha! Mostly.",
+    "KINGSLEY PRATT: That couple from the news robbed my decoy bank last month. Can you believe it? Got nothing! A paperclip! Ha! Amateurs. Very attractive amateurs.",
+]
+
+[[npc]]
+id = "lucia"
+name = "Lucia"
+words = ["lucia", "her", "woman"]
+moves = [{ room = "vault_hall", when = ["flag:met_lucia"] }]
+here = "LUCIA is at the vault door, cracking the lock with a stethoscope and total focus. She's real. She's right there."
+desc = "She's real. She's five feet away. Hoop earrings, tattoos, a look that could stop traffic and has, according to the police, stopped at least nine armored trucks."
+
+[[npc.talk]]
+text = "LUCIA: ...Who are you?"
+
+[[npc]]
+id = "jason"
+name = "Jason"
+words = ["jason", "cousin", "guy", "man"]
+moves = [{ room = "vault_hall", when = ["flag:met_lucia"] }]
+here = "JASON stands behind her, watching the stairs, built like a man who's been punched by a lot of people who regretted it."
+desc = "Jason. Big, calm, tattooed. Definitely not her cousin. He looks at you like he's seen your type before. Mostly in comment sections."
+
+[[npc.talk]]
+text = "JASON: Buddy. Whatever you're about to say. Don't."
+
+[[action]]
+id = "steal_tender"
+at = ["yacht_club"]
+verbs = ["steal tender", "steal boat", "take tender", "take boat", "steal yacht"]
+button = "STEAL THE TENDER (EARL DRIVES)"
+when = ["crew:earl", "!flag:boat", "started:getaway"]
+text = '''
+You call Earl. He arrives in nine minutes, wearing a captain's hat and nothing else above the waist.
+EARL: Boats is my life, partner. Boats and gators. And the occasional manatee.
+@dim Earl hops into Pratt's tender, hot-wires it with a fishing hook, and parks it under the mansion's private dock. Getaway: ready.
+'''
+effects = ["set:boat", "heat+2", "cutscene:car|PRATT'S TENDER|stolen with a fishing hook"]
+
+[[action]]
+id = "steal_tender_alone"
+at = ["yacht_club"]
+verbs = ["steal tender", "steal boat", "take tender", "take boat", "steal yacht"]
+priority = -1
+when = ["!flag:boat"]
+text = "You climb into the tender. There are forty buttons and no steering wheel you recognize. You honk a horn shaped like a seashell. You climb out. You need someone who can drive boats. Earl, in the Palmetto Glades, can drive anything."
+
+[[action]]
+id = "mingle"
+at = ["mansion_party"]
+verbs = ["mingle", "dance", "drink champagne", "network", "party"]
+text = [
+    "You mingle. A senator asks what you do. You say 'import/export.' He nods like that answers everything. It does here.",
+    "You dance near the pool. An influencer films you. You are, for a moment, content. Then you remember: you're here for her.",
+    "You drink champagne from a fountain shaped like Pratt. It tastes like money and pride. Kingsley Pratt himself is by the fountain, bragging about something. He's always bragging.",
+]
+
+[[action]]
+id = "find_lucia_party"
+at = ["mansion_party"]
+verbs = ["find lucia", "look lucia", "search lucia", "where lucia"]
+text = "You scan the crowd for her. Pink? Hoops? Confidence? You see six women who could be her from behind. None of them are. If she's here, she's not at the party. She's somewhere the party isn't."

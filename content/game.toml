@@ -1,0 +1,195 @@
+# Grand Theft Simp VI: global settings, stats, ranks, and things you can do anywhere.
+# See CONTENT.md for the format. Every file in content/ is loaded automatically.
+
+[game]
+title = "GRAND THEFT SIMP VI"
+start_room = "motel_room"
+meter = "notice"
+travel_when = ["flag:has_car"]
+travel_fail = "You don't have wheels. In Vice City, a man without a car is a pedestrian, and pedestrians are speed bumps. Abuela Rosa at the Lucky Pawn can help with that."
+start = ["give:photo", "give:notebook", "cutscene:intro", "start:wheels"]
+intro = '''
+@title GRAND THEFT SIMP VI
+@dim A parody. Not affiliated with anyone who makes actual video games.
+
+Three weeks ago, a news chopper caught her on camera: a woman in a pink-neon getaway, leaving a bank in Leonida like she owned it. LUCIA. The internet lost its mind. You lost more than that.
+
+You cut her photo out of the paper. You bought a one-way bus ticket to Vice City. You have $20, a duffel bag, and a plan written in a spiral notebook.
+
+The plan is simple. Lucia doesn't date nobodies. So you are going to become the biggest criminal in Vice City. Then she'll notice you.
+
+(There's also a guy named Jason in that footage. You have decided he is her cousin.)
+
+@dim Type commands like LOOK, GO NORTH, TALK TO ROSA, JOURNAL or HELP. Or tap the buttons.
+'''
+help = '''
+@title HOW TO PLAY
+  LOOK / EXAMINE thing      look around / look closer
+  NORTH, SOUTH, EAST, WEST  walk (also IN, OUT, UP, DOWN)
+  DRIVE TO place            drive to another district (needs a car)
+  TALK TO person            people give jobs, hints and gossip
+  TAKE / DROP thing         pick things up
+  INVENTORY (I)             what you're carrying
+  JOURNAL (J)               current jobs and objectives
+  STATS                     cash, rep, heat, crew, empire
+  SLEEP                     at your motel: new day, heat gone, businesses pay out
+  WAIT                      wait. (Please don't.)
+  ENDINGS / RESTART
+
+@dim Heat: five stars and you're busted. Lay low by sleeping, or bribe the right cop.
+@dim Lucia's Notice: the pink bar. Big crimes make the news. The news is how she'll hear about you.
+'''
+unknown = [
+    "Huh? (Type HELP, or tap a button.)",
+    "That's not a thing, homie. Try HELP.",
+    "You do that. Nothing happens. Vice City is unimpressed. (HELP lists commands.)",
+]
+
+# ---------------------------------------------------------------- stats
+
+[[stat]]
+id = "cash"
+label = "Cash"
+start = 20
+hud = "money"
+color = "7CFFB2"
+announce = true
+
+[[stat]]
+id = "rep"
+label = "Rep"
+max = 200
+hud = "number"
+color = "FFD166"
+announce = true
+
+[[stat]]
+id = "heat"
+label = "Heat"
+max = 5
+hud = "stars"
+color = "FF5A5A"
+announce = true
+
+[[stat]]
+id = "notice"
+label = "Lucia's Notice"
+max = 100
+hud = "bar"
+color = "FF4FB8"
+announce = true
+
+[[stat]]
+id = "day"
+label = "Day"
+start = 1
+hud = "number"
+color = "6EE7FF"
+
+# Hidden counters.
+[[stat]]
+id = "style"
+label = "Style"
+announce = true
+
+[[stat]]
+id = "waits"
+label = "Waits"
+
+# ---------------------------------------------------------------- ranks (by rep)
+
+[[rank]]
+stat = "rep"
+at = 0
+title = "Nobody"
+
+[[rank]]
+stat = "rep"
+at = 15
+title = "Small-Timer"
+
+[[rank]]
+stat = "rep"
+at = 45
+title = "Hustler"
+
+[[rank]]
+stat = "rep"
+at = 100
+title = "Boss"
+
+[[rank]]
+stat = "rep"
+at = 155
+title = "Kingpin"
+
+# ---------------------------------------------------------------- things you can do anywhere
+
+[[action]]
+id = "wait"
+verbs = ["wait", "z"]
+text = [
+    "You wait. Somewhere, a trailer for something drops. It is not for you.",
+    "You wait. A seagull waits with you. The seagull leaves first.",
+    "You wait. Time passes the way it does when you're waiting for something big: slowly, then in years.",
+    "You wait. You have been waiting so long, you have developed opinions about waiting.",
+]
+effects = ["waits+1"]
+
+[[action]]
+id = "sleep_elsewhere"
+verbs = ["sleep", "rest", "nap", "lay low"]
+priority = -1
+text = "Sleeping on the street in Vice City is how you wake up as a meme. Go back to your motel room in Flamingo Heights."
+
+[[action]]
+id = "buy_fallback"
+verbs = ["buy"]
+priority = -5
+text = "Either that's not for sale here, you can't afford it, or you already have it. Your wallet: ${cash}."
+
+[[action]]
+id = "pay_fallback"
+verbs = ["bribe"]
+priority = -5
+text = "Nobody here takes bribes. Or you can't afford it. Either way: awkward."
+
+[[action]]
+id = "simp_stare"
+verbs = ["look photo", "stare photo", "kiss photo"]
+priority = -1
+when = ["item:photo"]
+text = [
+    "You look at the photo of Lucia. She is looking at something off-camera. You choose to believe it's you.",
+    "You stare at the photo. The newspaper is getting soft at the folds. So are you.",
+]
+
+[[action]]
+id = "call_lucia"
+verbs = ["call lucia", "text lucia", "dm lucia", "phone lucia", "message lucia"]
+text = [
+    "You don't have her number. You have a photo of her from a newspaper. You are aware this is a problem.",
+    "You draft a DM to a fan account that might be run by her cousin's friend. You delete it. You draft it again.",
+]
+
+# Getting busted: five stars and the cops find you, wherever you are.
+[[trigger]]
+id = "busted"
+once = false
+when = ["heat>=5"]
+text = '''
+@warn WEE-OOO WEE-OOO.
+Five stars. The entire Vice City police department arrives at once, including a guy on a Segway. You are tackled, processed, fined, and dropped back at your motel with a pamphlet titled "So You've Been Busted."
+'''
+effects = ["cash-100", "heat=0", "rep-5", "cutscene:busted", "goto:motel_room"]
+
+# Waiting too long is its own ending.
+[[trigger]]
+id = "too_much_waiting"
+when = ["waits>=6"]
+effects = ["end:still_waiting"]
+
+[[trigger]]
+id = "wait_warning"
+when = ["waits>=4"]
+text = "@dim (A strange feeling: if you keep waiting, you might wait forever.)"

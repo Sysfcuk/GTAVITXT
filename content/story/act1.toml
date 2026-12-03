@@ -1,0 +1,98 @@
+# ACT I: NOBODY. Get wheels, pull a first score, get past the velvet rope.
+
+[[mission]]
+id = "wheels"
+act = 1
+title = "Wheels"
+giver = "rosa"
+summary = "You can't run a city on foot. Abuela Rosa at the Lucky Pawn (north of Flamingo Avenue) gives work to people with nothing to lose."
+steps = [
+    "See Abuela Rosa at the Lucky Pawn, north of Flamingo Avenue.",
+    "Buy a slim jim (the tool) from Marty at the Gas 'n' Gulp.",
+    "Steal the dentist's Stallion from the Pink Flamingo parking lot.",
+    "Show Abuela Rosa your new ride.",
+]
+reward = "+$50  +10 REP"
+on_complete = ["cash+50", "rep+10", "start:corner_caper"]
+
+[[mission]]
+id = "corner_caper"
+act = 1
+title = "The Corner Caper"
+giver = "rosa"
+summary = "Rosa wants to see you can handle yourself. Marty keeps $150 in the Gas 'n' Gulp register and zero courage."
+steps = [
+    "Find something that looks like a weapon. (The alley behind the motel?)",
+    "Rob the Gas 'n' Gulp.",
+    "Lose the heat: SLEEP it off in your motel room.",
+]
+reward = "+10 REP. You're on the news!"
+on_complete = ["rep+10", "notice+5", "news:Gas 'n' Gulp robbed by man armed with banana; police 'not ruling out' other fruit", "start:velvet_rope"]
+
+[[mission]]
+id = "velvet_rope"
+act = 1
+title = "Velvet Rope"
+giver = "rosa"
+summary = "Word on the street: Lucia was seen at Club Velvet on Vice Beach. But Moose, the bouncer, doesn't let nobodies in. Time to look like somebody."
+steps = [
+    "Look the part: get STYLE 2+. (Shades at the Lucky Pawn, ink at Regret Ink, gains at the Iron Flamingo gym.)",
+    "Get past Moose into Club Velvet, north of the Neon Mile.",
+    "Talk to DJ Neon in the booth.",
+    "Get DJ Neon's speakers back from Fabio Fresh's van on Pelican Pier.",
+    "Bring the speakers to DJ Neon at Club Velvet.",
+]
+reward = "+15 REP. VIP at Club Velvet."
+on_complete = ["rep+15", "notice+5"]
+
+[[trigger]]
+id = "wheels_jim"
+when = ["mission:wheels=2", "item:slim_jim"]
+effects = ["advance:wheels"]
+
+[[trigger]]
+id = "wheels_car"
+when = ["mission:wheels=3", "flag:has_car"]
+effects = ["advance:wheels"]
+
+[[trigger]]
+id = "caper_weapon"
+when = ["mission:corner_caper=1", "item:banana"]
+effects = ["advance:corner_caper"]
+
+[[trigger]]
+id = "caper_robbed"
+when = ["mission:corner_caper=2", "flag:robbed_gas"]
+effects = ["advance:corner_caper"]
+
+[[trigger]]
+id = "caper_lay_low"
+when = ["mission:corner_caper=3", "heat=0"]
+effects = ["advance:corner_caper"]
+
+[[trigger]]
+id = "velvet_style"
+when = ["mission:velvet_rope=1", "style>=2"]
+text = "@good You look like somebody now. Moose might even agree."
+effects = ["advance:velvet_rope"]
+
+[[trigger]]
+id = "velvet_in"
+when = ["mission:velvet_rope=2", "room:club_velvet"]
+effects = ["advance:velvet_rope"]
+
+[[trigger]]
+id = "velvet_speakers"
+when = ["mission:velvet_rope=4", "item:speakers"]
+effects = ["advance:velvet_rope"]
+
+[[trigger]]
+id = "act2"
+when = ["done:velvet_rope"]
+text = '''
+@title ACT II: SOMEBODY
+You're not nobody anymore. People in Flamingo Heights nod at you. Marty flinches when you walk in. A raccoon in the back alley moved out of your way.
+But Lucia keeps leaving rooms right before you enter them. Being somebody isn't enough. You need to be SOMEBODY: a crew, an empire, headlines.
+@dim Talk to Abuela Rosa. Earl in the Palmetto Glades and Tito on Banker's Row need help. And money buys businesses. DRIVE TO anywhere.
+'''
+effects = ["set:act2", "cutscene:act|ACT II|SOMEBODY", "start:empire"]

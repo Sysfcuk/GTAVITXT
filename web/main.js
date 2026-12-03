@@ -2,6 +2,8 @@
 // drawing primitives. All game logic, layout and text wrapping live in Rust.
 // The tap buttons under the canvas are generated from the game's own
 // context-sensitive suggestions.
+const SAVE_KEY = 'gts-save-v2';
+
 const main = async () => {
   const app = document.getElementById('app');
   const term = document.getElementById('term');
@@ -110,9 +112,8 @@ const main = async () => {
 
   // ---- tap buttons
   function refreshButtons() {
-    const ptr = wasm.ui_state();
-    const len = wasm.ui_state_len();
-    const entries = dec.decode(new Uint8Array(wasm.memory.buffer, ptr, len)).split('\n').filter(Boolean);
+    const entries = readOut(wasm.ui_state()).split('\n').filter(Boolean);
+    persist();
     const exits = new Set(entries.filter((e) => e[0] === '@').map((e) => e.slice(1)));
     dirBtns.forEach((b) => { b.disabled = !exits.has(b.dataset.dir); });
     actions.replaceChildren(...entries.filter((e) => e[0] !== '@').map((cmd) => {
@@ -122,6 +123,29 @@ const main = async () => {
       return b;
     }));
     actions.scrollLeft = 0;
+  }
+
+  // Strings from Rust: a pointer, with the length from out_len().
+  function readOut(ptr) {
+    return ptr ? dec.decode(new Uint8Array(wasm.memory.buffer, ptr, wasm.out_len())) : '';
+  }
+
+  // Autosave after every command; resume where you left off.
+  let lastSave = '';
+  function persist() {
+    const s = readOut(wasm.save());
+    if (s && s !== lastSave) {
+      lastSave = s;
+      try { localStorage.setItem(SAVE_KEY, s); } catch (_) { /* private mode */ }
+    }
+  }
+  function restore() {
+    let s = null;
+    try { s = localStorage.getItem(SAVE_KEY); } catch (_) { /* ignore */ }
+    if (!s) return false;
+    const bytes = new TextEncoder().encode(s);
+    new Uint8Array(wasm.memory.buffer, wasm.inbox(bytes.length), bytes.length).set(bytes);
+    return wasm.load() === 1;
   }
 
   function send(cmd) {
@@ -139,6 +163,7 @@ const main = async () => {
   });
 
   wasm.init((Math.random() * 0xffffffff) >>> 0);
+  if (restore()) while (wasm.take_cutscene()); // no intro replay on resume
   layout();
   refreshButtons();
   window.addEventListener('resize', layout);
@@ -221,12 +246,16 @@ const main = async () => {
     const dt = Math.min(0.1, (t - (lastT || t)) / 1000);
     lastT = t;
     wasm.frame(t);
-    for (let id; (id = wasm.take_cutscene());) if (scenesOn) Cutscenes.enqueue(id);
+    for (let p; (p = wasm.take_cutscene());) {
+      const spec = readOut(p);
+      if (scenesOn) Cutscenes.enqueue(spec);
+    }
     Cutscenes.draw(ctx, t / 1000, cssW, cssH);
     const ev = wasm.take_fx();
-    if (ev & 1) { fx.flash = Math.max(fx.flash, 0.9); fx.shake = 1; }   // simp meter up
+    if (ev & 1) { fx.flash = Math.max(fx.flash, 0.9); fx.love = Math.max(fx.love, 0.5); } // Lucia's notice up
     if (ev & 2) { fx.flash = Math.max(fx.flash, 0.25); }                // moved rooms
-    if (ev & 8) { fx.love = 1; fx.flash = 1; }                          // Lucia opens the door
+    if (ev & 8) { fx.love = 1; fx.flash = 1; }                          // a big Lucia moment
+    if (ev & 16) { fx.shake = 1; fx.flash = Math.max(fx.flash, 0.5); }  // crime!
     if (ev & 4) { fx.love = 1.5; fx.flash = 1; fx.shake = 1.5; }        // an ending
     fx.flash = Math.max(0, fx.flash - dt * 2.2);
     fx.shake = Math.max(0, fx.shake - dt * 3.5);

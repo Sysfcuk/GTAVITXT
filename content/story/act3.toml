@@ -1,0 +1,136 @@
+# ACT III: KINGPIN. Pratt's party, the getaway, the vault, and her.
+
+[[mission]]
+id = "invite"
+act = 3
+title = "On The List"
+giver = "rosa"
+summary = "Kingsley Pratt is throwing a party at his Coral Keys mansion. The vault is underneath. Nobody gets in without the right clothes and a name on the list."
+steps = [
+    "Get a linen suit. (Abuela Rosa has one in the back of the Lucky Pawn.)",
+    "Find DJ Neon at the Pratt mansion gates in Coral Keys and get on the list.",
+]
+reward = "DJ NEON JOINS YOUR CREW. +10 REP"
+on_complete = ["rep+10", "notice+5"]
+
+[[mission]]
+id = "getaway"
+act = 3
+title = "Getaway"
+giver = "rosa"
+summary = "Every big score needs a way out. Pratt's mansion sits on the water. You need a boat."
+steps = ["Get a getaway boat: buy the Sea Demon at Sunshine Autos ($1500), or steal the tender at the Coral Keys Yacht Club (you'll need someone who can drive a boat)."]
+reward = "+10 REP"
+on_complete = ["rep+10", "notice+5"]
+
+[[mission]]
+id = "big_score"
+act = 3
+title = "The Big Score"
+giver = "rosa"
+summary = "The party. The vault. The biggest score in Leonida history. Your crew is ready. This is how a nobody becomes a kingpin."
+steps = [
+    "Get into Pratt's party through the mansion gates.",
+    "Find out the vault code. Pratt loves to brag.",
+    "Go down to the vault.",
+    "Make your choice.",
+]
+reward = "LEGEND"
+
+[[trigger]]
+id = "act3"
+when = ["flag:act3"]
+text = '''
+@title ACT III: KINGPIN
+Coral Keys. The causeway gates open for you now. Your name is moving through Vice City like a rumor: the nobody from the bus who's buying up the town.
+The real money of Leonida sits in a vault under Kingsley Pratt's mansion. And Pratt is throwing a party.
+You have a feeling. A big, stupid, pink-neon feeling. She'll be there.
+'''
+effects = ["cutscene:act|ACT III|KINGPIN", "start:invite", "start:getaway"]
+
+[[trigger]]
+id = "invite_suit"
+when = ["mission:invite=1", "item:linen_suit"]
+effects = ["advance:invite"]
+
+[[trigger]]
+id = "getaway_boat"
+when = ["mission:getaway=1", "flag:boat"]
+effects = ["advance:getaway"]
+
+[[trigger]]
+id = "big_score_start"
+when = ["done:invite", "done:getaway"]
+text = "@dim Rosa texts you: 'Suit. List. Boat. Crew. Tonight, mijo. Don't do anything stupid.' Then, a second text: 'You will do something stupid.'"
+effects = ["start:big_score"]
+
+[[trigger]]
+id = "big_score_party"
+when = ["mission:big_score=1", "room:mansion_party"]
+text = "DJ Neon, from the floating platform, points at you and fires a fog machine. The whole party turns. For one second, everyone in Leonida who matters is looking at you."
+effects = ["advance:big_score", "cutscene:party", "fx:flash"]
+
+[[trigger]]
+id = "big_score_vault"
+when = ["mission:big_score=3", "room:vault_hall"]
+text = '''
+You punch in 6-6. The hall door slides open.
+Someone is already here.
+Two figures at the vault door. A big guy watching the stairs. And a woman crouched at the lock with a stethoscope, hoop earrings catching the pink neon.
+She turns around.
+@lucia It's her. It's Lucia.
+JASON: ...Who's this guy?
+LUCIA: No idea. Hey. You. Are you security?
+@dim Every moment of the last few weeks comes down to this one.
+'''
+effects = ["set:met_lucia", "advance:big_score", "cutscene:door", "notice+10", "choice:finale"]
+
+[[choice]]
+id = "finale"
+prompt = "@lucia What do you do?"
+
+[[choice.options]]
+label = "Take the vault for yourself"
+verbs = ["take vault", "take", "rob", "steal", "vault", "kingpin"]
+when = ["notice<80"]
+effects = ["end:kingpin"]
+
+[[choice.options]]
+label = "Take the vault for yourself"
+verbs = ["take vault", "take", "rob", "steal", "vault", "kingpin"]
+when = ["notice>=80"]
+effects = ["end:top_of_the_world"]
+
+[[choice.options]]
+label = "Help them crack it"
+verbs = ["help", "help them", "crack", "team"]
+when = ["notice<80"]
+effects = ["end:friend_zoned"]
+
+[[choice.options]]
+label = "Help them crack it"
+verbs = ["help", "help them", "crack", "team"]
+when = ["notice>=80"]
+effects = ["end:wingman"]
+
+[[choice.options]]
+label = "Confess your feelings"
+verbs = ["confess", "feelings", "love", "tell her"]
+when = ["heat<3"]
+effects = ["end:five_hundred_feet"]
+
+[[choice.options]]
+label = "Confess your feelings"
+verbs = ["confess", "feelings", "love", "tell her"]
+when = ["heat>=3"]
+effects = ["end:busted_romeo"]
+
+[[choice.options]]
+label = "Call the cops on them"
+verbs = ["call cops", "call", "snitch", "cops", "police"]
+effects = ["end:snitch"]
+
+[[choice.options]]
+label = "Walk away"
+verbs = ["walk away", "walk", "leave", "go"]
+effects = ["end:healed"]

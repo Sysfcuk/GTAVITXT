@@ -1,0 +1,361 @@
+# VICE BEACH: neon strip, the beach, the pier, Club Velvet, a tattoo parlor and a gym.
+
+[[district]]
+id = "vice_beach"
+name = "Vice Beach"
+tagline = "Neon, sand, and men in tank tops."
+hub = "neon_mile"
+words = ["vice", "beach", "neon", "mile", "strip"]
+
+# ---------------------------------------------------------------- rooms
+
+[[room]]
+id = "neon_mile"
+district = "vice_beach"
+name = "The Neon Mile"
+short = "Neon"
+map = [1, 1]
+card = "Vice Beach. Where the sunset is a lifestyle."
+desc = '''
+Ocean Drive's louder cousin. Pastel hotels, convertibles idling with the bass up, roller skaters weaving between tourists. A billboard above the street is blank except for FOR RENT. Club Velvet's velvet rope is north. Regret Ink tattoo parlor is east. The Iron Flamingo gym is west. The beach is south.
+'''
+exits = { north = { to = "club_velvet", when = ["style>=2"], fail = "MOOSE: Nah. Not tonight. Not any night, looking like that. Come back when you look like somebody.\n@dim (You need STYLE 2+: shades from the Lucky Pawn, a tattoo at Regret Ink, or a workout at the Iron Flamingo.)" }, east = "regret_ink", west = "iron_flamingo", south = "the_beach" }
+details = { "billboard" = "A giant blank billboard: FOR RENT, $500/WEEK. You could put anything up there. ANYTHING.", "skaters roller" = "A man on roller skates glides by playing a saxophone. Nobody reacts. This is normal here.", "rope velvet" = "A red velvet rope. Behind it: Club Velvet. In front of it: Moose." }
+
+[[room]]
+id = "club_velvet"
+district = "vice_beach"
+name = "Club Velvet"
+short = "Club"
+map = [1, 0]
+card = "The hottest club in Vice City. Allegedly, she's been here."
+desc = '''
+A cave of purple velvet and mirror balls. The dance floor is packed with people who all look like they're in a music video. Up in the booth, a DJ in light-up sunglasses. On the wall, a framed photo of celebrities who've partied here. You check it for her. Twice.
+'''
+exits = { south = "neon_mile" }
+details = { "photos wall celebrities frame" = "Rappers, a weatherman, a guy who got famous for wrestling an alligator. No Lucia. You check behind the frame. Nope.", "booth dj" = "DJ Neon's booth, surrounded by fog machines. There are a lot of fog machines.", "dance floor" = "Everyone is dancing like the camera's on them. You try. Something in your hip goes 'pop.'" }
+
+[[room]]
+id = "regret_ink"
+district = "vice_beach"
+name = "Regret Ink"
+short = "Ink"
+map = [2, 1]
+desc = '''
+A tattoo parlor that smells like green soap and bad decisions. Flash art on the walls: skulls, roses, a dolphin wearing sunglasses. A sign: NO REFUNDS. NO NAMES OF EXES. NO NAMES OF WOMEN WHO DON'T KNOW YOU EXIST.
+'''
+exits = { west = "neon_mile" }
+details = { "sign" = "NO NAMES OF WOMEN WHO DON'T KNOW YOU EXIST. Someone has added in pen: 'unless you pay extra.'", "flash art dolphin" = "A dolphin in sunglasses. Below it: $40. Below that, smaller: 'or any word, $40, spelling not guaranteed.'" }
+
+[[room]]
+id = "iron_flamingo"
+district = "vice_beach"
+name = "The Iron Flamingo Gym"
+short = "Gym"
+map = [0, 1]
+desc = '''
+Open-air gym on the sand. Chrome weights, a smoothie bar, mirrors angled so nobody ever has to stop looking at themselves. Men grunt at volumes that would worry a doctor.
+'''
+exits = { east = "neon_mile" }
+details = { "mirror mirrors" = "You flex. The mirror is polite about it.", "smoothie bar" = "THE GAINZ GOBLIN: kale, protein, and a raw egg. $12. Free if you finish it without crying." }
+
+[[room]]
+id = "the_beach"
+district = "vice_beach"
+name = "Vice Beach"
+short = "Beach"
+map = [1, 2]
+desc = '''
+White sand, turquoise water, lifeguard towers painted like candy. A plane drags a banner across the sky: SINGLE? CALL 1-800-DATE-ME. The sun sits low and pink and dramatic, the way it always is here, like it's been paid to.
+'''
+exits = { north = "neon_mile", east = "pelican_pier" }
+details = { "sand" = "Sand. Not grass. You notice the difference. You file it away.", "banner plane" = "SINGLE? CALL 1-800-DATE-ME. You consider it. You remember the photo in your pocket. You don't.", "lifeguard tower towers" = "A lifeguard with a whistle and the confidence of a man who has never been told no." }
+
+[[room]]
+id = "pelican_pier"
+district = "vice_beach"
+name = "Pelican Pier"
+short = "Pier"
+map = [2, 2]
+desc = '''
+A long wooden pier with a Ferris wheel at the end, lit up like a slot machine. Pelicans patrol the railings like cops. A rusty white van is parked crooked by the bait stand, its side airbrushed with the words FABIO FRESH: HE'S FRESH.
+'''
+exits = { west = "the_beach" }
+details = { "van fabio" = "FABIO FRESH: HE'S FRESH. Below that, smaller: 'DJ for hire. Weddings. Funerals. Both.' The back doors are held shut with a bungee cord.", "ferris wheel" = "You picture yourself and Lucia at the top, the city below, her laughing at your joke. It's a good joke. You haven't written it yet.", "pelicans pelican" = "A pelican is staring at your banana. Or where your banana was. Pelicans remember." }
+
+# ---------------------------------------------------------------- items
+
+[[item]]
+id = "speakers"
+name = "DJ Neon's speakers"
+words = ["speakers", "speaker"]
+desc = "Two huge speakers, hand-painted with lightning bolts and the word NEON. Heavy. You carry them like you're moving a couch for a friend you resent."
+
+# ---------------------------------------------------------------- people
+
+[[npc]]
+id = "moose"
+name = "Moose"
+words = ["moose", "bouncer"]
+room = "neon_mile"
+here = "MOOSE, Club Velvet's bouncer, stands at the velvet rope with his arms crossed. His arms are the size of your torso."
+desc = "Six and a half feet, a headset, and an expression that has turned away three Saudi princes and a guy from a reality show."
+
+[[npc.talk]]
+when = ["style>=2"]
+text = [
+    "MOOSE: ...Hm. You look like someone. Not anyone I know. But someone. Go on in.",
+    "MOOSE: Better. Go ahead. And don't ask the DJ about her. Everyone asks the DJ about her.",
+]
+
+[[npc.talk]]
+when = ["style=1"]
+text = "MOOSE: Getting there. One more thing. Shades, ink or muscles. Right now you look like a substitute teacher on spring break."
+
+[[npc.talk]]
+text = [
+    "MOOSE: No. You look like a guy who got off a bus this week. Come back with style: shades, tattoo, muscles. Pick two.",
+    "MOOSE: Lucia? Yeah, everybody asks. If she came here, I wouldn't tell you. And you still wouldn't get in.",
+]
+
+[[npc]]
+id = "neon"
+name = "DJ Neon"
+words = ["neon", "dj"]
+room = "club_velvet"
+moves = [{ room = "mansion_gate", when = ["flag:act3"] }]
+here = "DJ NEON is here, bobbing his head to music only he can hear, light-up sunglasses flashing."
+desc = "The most famous DJ in Vice City, according to DJ Neon. Light-up sunglasses, a mesh shirt and a heart, deep down, of pure neon."
+
+[[npc.talk]]
+when = ["mission:velvet_rope=3"]
+text = '''
+DJ NEON: Lucia? Bro. BRO. Everyone asks me about Lucia. Okay, real talk? She WAS here. Like, an hour ago. Left with some guy. Jason something. Cousin, maybe.
+DJ NEON: But forget her, I got a CRISIS. Fabio Fresh, the worst DJ in Leonida, jacked my speakers. They're in his van on Pelican Pier, I know it. Get 'em back and you're VIP forever. Here, forever. Probably.
+'''
+effects = ["advance:velvet_rope"]
+
+[[npc.talk]]
+when = ["mission:velvet_rope=5", "item:speakers"]
+text = '''
+DJ NEON: MY BABIES! You absolute legend. You're on the list. You're ON the list. Velvet's yours any night you want.
+DJ NEON: Oh, and bro? That Lucia thing? Funny story. She came BACK while you were out. Danced to one song. Left again. You JUST missed her. Again.
+@dim You stare at the dance floor for a very long time.
+'''
+effects = ["take:speakers", "complete:velvet_rope"]
+
+[[npc.talk]]
+when = ["mission:invite=2", "item:linen_suit"]
+text = '''
+DJ NEON: My guy! In LINEN! You look like a yacht that learned to walk.
+DJ NEON: Pratt hired me for the party. Watch this: "Plus one: my hype man." You're on the list. And when this is all over? I'm with you. Crew for life, bro. You need a distraction, I got eleven fog machines.
+'''
+effects = ["set:on_list", "recruit:neon", "complete:invite"]
+
+[[npc.talk]]
+when = ["mission:invite=2"]
+text = "DJ NEON: Bro, I can get you on Pratt's list, but not in THAT. Pratt's people judge harder than Moose. Get a suit. Linen. Rosa's got one."
+
+[[npc.talk]]
+when = ["flag:act3"]
+text = "DJ NEON: Pratt's party, bro! I'm spinning! Mansion's in. Ha. 'Mansion's in.' That's a good one. I'll use that."
+
+[[npc.talk]]
+when = ["done:velvet_rope", "!flag:dedicated"]
+text = "DJ NEON: My VIP! Want me to dedicate a song? $50 and I'll say ANY name on the mic. Even hers. Especially hers. DEDICATE SONG."
+
+[[npc.talk]]
+text = [
+    "DJ NEON: Bro, the vibes tonight are IMMACULATE. You feel that? That's bass. That's love. That's my fog machine, it's leaking.",
+    "DJ NEON: You know what Lucia's favorite song is? Nobody does. But I bet it's one of mine.",
+]
+
+[[npc]]
+id = "dale"
+name = "Shaky Dale"
+words = ["dale", "shaky", "artist", "tattooist"]
+room = "regret_ink"
+here = "SHAKY DALE sits at his station, tattoo gun in hand. The hand is shaking. The gun is shaking. The station is somehow also shaking."
+desc = "A tattoo artist with forty years of experience and forty cups of coffee a day. His own arms are a museum of typos."
+
+[[npc.talk]]
+when = ["flag:tattooed"]
+text = "SHAKY DALE: How's the 'LUCHIA' healing? Keep it moisturized. And out of the sun. And away from her, ideally."
+
+[[npc.talk]]
+text = [
+    "SHAKY DALE: Forty bucks, any word you want. I'm the best in Vice Beach. Steadiest hands in the game. GET TATTOO.",
+    "SHAKY DALE: Can't do names of people who don't know you. Policy. Unless you pay. Then it's art.",
+]
+
+[[npc]]
+id = "chad"
+name = "Chad"
+words = ["chad", "bro", "trainer"]
+room = "iron_flamingo"
+here = "CHAD, a man shaped like a refrigerator full of other refrigerators, is curling a dumbbell and making eye contact with himself."
+desc = "Chad. Personal trainer, protein influencer, and three-time runner-up for Mr. Vice Beach. 'Robbed,' he says. 'All three times.'"
+
+[[npc.talk]]
+when = ["flag:worked_out"]
+text = "CHAD: Look at you, bro! You've got the posture of a guy who's done ONE workout. That's one more than most simps. LET'S GO."
+
+[[npc.talk]]
+text = [
+    "CHAD: You want gains, bro? Women love a man who can lift a car. Or at least a jet ski. WORK OUT with me. First session's free.",
+    "CHAD: Lucia? Bro, she'd never date a guy who skips leg day. I've never met her. But I KNOW.",
+]
+
+[[npc]]
+id = "old_salt"
+name = "Old Salt"
+words = ["salt", "old", "fisherman", "man"]
+room = "pelican_pier"
+here = "OLD SALT, an ancient fisherman, sits on a bucket at the railing, line in the water, beard full of mysteries."
+desc = "Older than the pier. Possibly older than the ocean. Smells like the inside of a lobster."
+
+[[npc.talk]]
+when = ["active:velvet_rope", "!item:speakers"]
+text = "OLD SALT: That van there? Fabio Fresh. Leaves it unlocked. Bungee cord on the back doors. Don't think he's ever locked anything in his life. Not even his heart."
+
+[[npc.talk]]
+text = [
+    "OLD SALT: Been fishing this pier sixty years. Caught a marlin, a boot, a briefcase full of cocaine and a man named Steve. Steve was fine.",
+    "OLD SALT: A woman, eh? I waited for a woman once. Forty years. Know what I learned? Fish don't wait. Fish just bite. Be the fish, boy.",
+    "OLD SALT: If you're done chasing a girl from the news, you know what helps? Touchin' some grass. Real grass. Out in the Glades. Clears the head.",
+]
+
+# ---------------------------------------------------------------- business
+
+[[business]]
+id = "club_velvet"
+name = "Club Velvet"
+income = 300
+
+# ---------------------------------------------------------------- actions
+
+[[action]]
+id = "tattoo"
+at = ["regret_ink"]
+verbs = ["get tattoo", "tattoo", "get ink", "ink me"]
+button = "GET TATTOO ($40)"
+when = ["!flag:tattooed", "cash>=40"]
+text = '''
+SHAKY DALE: What'll it be?
+YOU: "Lucia." In a heart. On my arm.
+@dim Bzzzzzz. Dale's hand shakes like a paint mixer. Twenty minutes later, he wipes your arm and steps back proudly.
+SHAKY DALE: Beautiful. "LUCHIA." Just like you said.
+YOU: I said Lucia.
+SHAKY DALE: That's what it says. LUCHIA. No refunds.
+'''
+effects = ["cash-40", "set:tattooed", "style+1", "cutscene:style|'LUCHIA' TATTOO|+1 STYLE"]
+
+[[action]]
+id = "work_out"
+at = ["iron_flamingo"]
+verbs = ["work out", "workout", "lift", "exercise", "train", "pump iron"]
+button = "WORK OUT WITH CHAD"
+when = ["!flag:worked_out"]
+text = '''
+CHAD: Okay bro, three sets. Every rep, you say her name.
+YOU: Lucia. Lucia. LUCIA. LUCIAAAA.
+CHAD: YEAH BRO! Feel that PUMP!
+@dim An hour later, you can't lift your arms to wipe your tears. But your silhouette has improved by 4%.
+'''
+effects = ["set:worked_out", "style+1", "cutscene:style|THE PUMP|+1 STYLE"]
+
+[[action]]
+id = "steal_speakers"
+at = ["pelican_pier"]
+verbs = ["steal speakers", "take speakers", "open van", "search van", "get speakers", "grab speakers", "break into van"]
+button = "OPEN FABIO'S VAN"
+when = ["mission:velvet_rope>=4", "!flag:got_speakers"]
+text = '''
+You unhook the bungee cord. The van doors swing open: a disco ball, nine bottles of hair gel, a framed photo of Fabio Fresh, and two speakers painted with lightning bolts and NEON.
+You grab the speakers and run. Behind you, a voice: "HEY! THOSE ARE... technically not mine!"
+'''
+effects = ["set:got_speakers", "give:speakers", "heat+1"]
+
+[[action]]
+id = "van_early"
+at = ["pelican_pier"]
+verbs = ["open van", "search van", "break into van"]
+priority = -1
+text = "You peek in the van. A disco ball, hair gel, two big speakers. None of your business. Yet."
+
+[[action]]
+id = "dedicate"
+at = ["club_velvet"]
+verbs = ["dedicate song", "dedicate", "request song", "shout out", "shoutout"]
+button = "DEDICATE A SONG ($50)"
+when = ["done:velvet_rope", "!flag:dedicated", "cash>=50"]
+text = '''
+DJ Neon cuts the music and grabs the mic.
+DJ NEON: THIS ONE GOES OUT TO LUCIA! FROM A GUY WHO... loves you? A LOT. A worrying amount. LET'S GOOOO!
+@dim The crowd cheers. Someone films it. It gets 200,000 views. The top comment: "who's gonna tell him."
+'''
+effects = ["cash-50", "set:dedicated", "notice+5", "fx:love"]
+
+[[action]]
+id = "billboard"
+at = ["neon_mile"]
+verbs = ["rent billboard", "buy billboard", "billboard"]
+button = "RENT THE BILLBOARD ($500)"
+when = ["flag:act2", "!flag:billboard", "cash>=500"]
+text = '''
+You rent the billboard above the Neon Mile. By morning, forty feet of pink neon reads:
+@lucia LUCIA. I'M BECOMING SOMEBODY. FOR YOU. (CALL ME)
+@dim You realize, too late, you didn't put a number.
+'''
+effects = ["cash-500", "set:billboard", "notice+15", "rep+5", "cutscene:gift|THE BILLBOARD|LUCIA. I'M BECOMING SOMEBODY.", "news:Mysterious billboard on Neon Mile begs a woman to call; includes no phone number"]
+
+[[action]]
+id = "street_race"
+at = ["neon_mile"]
+verbs = ["race", "street race", "drag race"]
+button = "STREET RACE"
+when = ["flag:has_car", "!flag:raced_today"]
+fail = "You already raced today. The Stallion's tires need a nap. (SLEEP for a new day.)"
+text = [
+    "You line the Stallion up next to a guy in a lime-green Infernus knockoff. The light turns green. You win by a bumper. He pays $150 and calls you a word that means 'respect' in Vice City.",
+    "Neon Mile drag race against a woman in a pink convertible. For a second you think it's her. It's not. You win anyway. $150.",
+]
+effects = ["set:raced_today", "cash+150", "heat+1", "rep+2"]
+
+[[action]]
+id = "buy_club"
+at = ["club_velvet"]
+verbs = ["buy club", "buy velvet", "buy business", "buy place", "buy it"]
+button = "BUY CLUB VELVET ($1200)"
+when = ["flag:act2", "!owns:club_velvet", "cash>=1200"]
+text = "You find the owner, a sad man named Gustavo, in the VIP room eating cereal. You put $1200 in front of him. He signs the deed on a napkin. Club Velvet is yours. Moose salutes you. Actually salutes."
+effects = ["cash-1200", "own:club_velvet", "rep+10"]
+
+[[action]]
+id = "touch_sand"
+at = ["the_beach"]
+verbs = ["touch grass", "touch sand"]
+text = "You touch the sand. It's not grass. It's close, though. You feel slightly more normal for a second. Real grass grows out in the Palmetto Glades, apparently."
+
+[[action]]
+id = "swim"
+at = ["the_beach"]
+verbs = ["swim", "tan", "sunbathe"]
+text = "You lie on the sand and tan in the shape of a heart, using the photo as a stencil. It works. You now have a pale rectangle on your chest shaped like Lucia's newspaper photo."
+
+[[trigger]]
+id = "beach_cutout"
+when = ["room:the_beach", "flag:act2"]
+text = '''
+You see her. Down by the water. The hair, the hoops, the confidence. LUCIA.
+You run. You trip. You get up. You run. You reach her.
+It's a cardboard cutout advertising tanning oil.
+@dim You stand with it a while anyway.
+'''
+effects = ["fx:love"]
+
+[[trigger]]
+id = "club_owned"
+when = ["owns:club_velvet"]
+text = "@lucia Word gets around: the new owner of Club Velvet is a nobody who became somebody. Somewhere in Leonida, a woman scrolls past the headline. Slows. Keeps scrolling. But she SLOWED."
+effects = ["notice+10"]
