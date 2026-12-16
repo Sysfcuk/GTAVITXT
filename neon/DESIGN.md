@@ -1,0 +1,120 @@
+# NEON OVERDRIVE: design
+
+A mobile-first synthwave tower defense that runs in the browser and installs as
+a PWA. The look is Blade Runner by way of an 80s album cover: a rain-soaked
+neon grid at night, wet reflections, fog, holographic signs, searchlights and
+flying cars. The soundtrack is generated live and reacts to the fight.
+
+## What the genre's best games do, and how we try to top it
+
+| Game | What it does well | What we take, and push further |
+|---|---|---|
+| Bloons TD 6 | Deep, branching upgrade paths; absurd late-game power | Every tower has 3 shared tiers, then a fork into 2 specialisations, each ending in an **ultimate** that transforms the tower's look, sound and behaviour |
+| Kingdom Rush | Readable paths, punchy feedback, set-piece bosses | A boss every 10 waves with its own music, intro card, minion spawns and a screen-shaking death |
+| Vampire Survivors | Escalation into screen-filling chaos, dopamine feedback | Kill **combos** with announcer callouts, a credit multiplier, and an **Overdrive** that doubles every tower's fire rate and pushes the music to its top layer |
+| Rez / Thumper | Sound and action as one thing | Kill sounds are quantised to the 16th-note grid and climb a pentatonic scale with the combo; Amp towers fire **on the beat** |
+| Arknights / Legion TD | Placement puzzles | **Resonance**: towers next to a different tower type get +6% damage per distinct neighbour type, drawn as glowing links |
+
+## Core loop
+
+1. Build phase: place towers on free tiles, upgrade, choose specialisations.
+2. Start the wave (or **call it early** while one is running, for bonus credits).
+3. Wave clear pays a bonus plus **interest** on saved credits (3%, capped), plus
+   Hype Amp income. Saving versus spending is a real decision.
+4. Every 10 waves a boss: Juggernaut (10, 20), Titan (30), Overlord (40).
+   Clearing wave 40 secures the sector; then **endless mode**, where enemy HP
+   grows 9% per wave.
+5. The run ends in data shards, spent on permanent **neural upgrades**.
+
+## Towers (6 types × 2 branches × 6 levels = 36 forms)
+
+Levels 1-3 are shared. At level 3 you pick a branch; levels 4-6 belong to it.
+Level 6 is the ultimate (costs 15× the base price).
+
+| Tower | Role | Branch A | Branch B |
+|---|---|---|---|
+| Pulse Laser | Fast homing bolts | **Prism** → Kaleidoscope: 5 rainbow bolts that refract into shards | **Gatling** → Photon Storm: 20 shots/s with spin-up to +200%, piercing |
+| Railgun | Long pierce, ignores armour | **Lance** → Godbeam: 3 orbital strikes anywhere on the map | **Hyper** → Singularity: map-wide pierce; each shot opens a black hole that drags enemies back |
+| Tesla Coil | Chain lightning, shreds shields | **Storm** → Thunderdome: 25 chains; arcs link Teslas into a kill-net | **EMP** → Blackout: stuns, and a city-block EMP every 6s |
+| Plasma Mortar | Splash | **Nova** → Supernova: colossal blast, burning plasma | **Cluster** → Carpet Barrage: 12 napalm bomblets |
+| Cryo Field | Slow aura, reveals cloaked | **Stasis** → Time Fracture: freeze pulses; frozen take 2× | **Corrupt** → Zero Day: +60% damage taken, deletes enemies under 12% HP |
+| Synth Amp | Beat pulses, buffs neighbours | **Bass** → Wall of Sound: a 4-tile drop every bar that stuns | **Hype** → Headliner: massive rate/damage/range buffs, ¢250 a wave |
+
+Towers earn veteran stars from kills (40/200/800 kills, +10% damage each).
+Targeting can be set to first, last, strongest or closest.
+
+## Enemies
+
+Drone, Runner (fast), Brute (armoured), Swarm (dozens), Shielder (regenerating
+shield), Splitter (bursts into 3), Phantom (cloaked: only Cryo and Amp reveal
+it), Medic (heals neighbours); bosses Juggernaut, Titan and Overlord spawn
+minions. Each new type is introduced with its own wave and a one-line tip.
+Waves are procedural but deterministic (seeded by wave and sector) from a
+point budget, with rush waves every 5.
+
+## Player powers
+
+* **Overdrive** (meter fills from kills): 10s of ×2 fire rate and ×1.5 damage,
+  hue-shifted visuals, the music's top layer.
+* **Orbital strike** (40s cooldown): tap anywhere; damage scales with the wave.
+
+## Meta progression
+
+Shards per run = waves cleared × sector multiplier + 5 per boss + 40 for a
+win. Six perks: starting credits, core integrity, interest, overdrive charge,
+build discount, orbital cooldown. Sector 2 unlocks at wave 15 of sector 1,
+sector 3 at wave 15 of sector 2.
+
+## Balance
+
+`tests/balance.rs` has bots that play whole runs headless: a naive one-tower
+bot (must die early), a "spam towers" bot and a "focus upgrades" bot. The
+report (`cargo test --release -- --ignored --nocapture`, `TRACE=1` for
+detail) drives the HP curve, upgrade costs and income. CI runs a fast smoke
+test.
+
+## Graphics (WebGL2, all procedural: no texture assets)
+
+Researched current practice (2025-26) for real-time neon on mobile GPUs:
+
+* **HDR linear pipeline** into RGBA16F, **AgX** tone mapping with a punchy
+  look (keeps hot neon cores white while the glow holds its hue), in place of
+  older ACES fits.
+* **Physically based bloom**: the Call of Duty / Jimenez 13-tap downsample with
+  a Karis average on the first mip (no fireflies) and a tent upsample chain.
+  It's the cheap, stable choice that current mobile benchmarks favour over wide
+  Gaussians.
+* **Anamorphic streaks** (a separate horizontal blur chain), the Blade Runner
+  lens look.
+* **Planar reflections** of the whole scene into a half-res target, sampled by
+  the wet ground with procedural rain-ripple normals and puddle masks.
+* Neon "edge barycentrics" on flat-shaded meshes: crisp anti-aliased glowing
+  outlines on polygon edges only, with fresnel rims and holographic scan bands.
+* Up to 16 dynamic point lights (tower muzzle flashes, explosions, bosses,
+  the core) that spill colour onto the wet street.
+* Procedural city: instanced towers with window grids, neon trims, roof
+  beacons, holographic kanji billboards, sweeping searchlights, flying spinners,
+  GPU rain, height fog.
+* Screen-space **shockwave distortion**, chromatic aberration tied to camera
+  shake, film grain, scanlines, vignette, a danger pulse when the core is
+  threatened.
+* Adaptive quality: ultra (4× MSAA), high, battery saver, plus automatic
+  downgrade when the frame time slips.
+
+## Audio (Web Audio, all synthesised)
+
+A 104 BPM step sequencer with pads, rolling bass, arpeggio through a tempo-
+synced delay, drums with kick sidechain ducking, and a lead. Layers fade in
+with the battle's intensity (enemies alive, how close they are to the core,
+bosses); boss waves switch to a darker chord progression; pausing muffles the
+mix through a low-pass. Every sound effect is pitched to the current chord.
+
+## Tech
+
+* `src/` Rust simulation compiled to `wasm32-unknown-unknown` with no
+  dependencies and no bindgen. JS reads flat f32 render buffers straight out of
+  wasm memory each frame.
+* `web/js/render.js` renderer, `shaders.js` GLSL, `meshes.js` primitives,
+  `audio.js` music and SFX, `main.js` game loop, input, HUD and menus.
+* PWA: manifest, service worker (offline, versioned cache), install button
+  (`beforeinstallprompt`, with an Add to Home Screen guide on iOS).

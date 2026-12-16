@@ -26,6 +26,7 @@ pub const EV_EXECUTE: f32 = 22.0; // x, z
 pub const EV_BLACKOUT: f32 = 23.0; // x, z
 pub const EV_LEVELUP: f32 = 24.0; // tower idx, stars
 pub const EV_BOSSDEAD: f32 = 25.0; // x, z, kind
+pub const EV_DMG: f32 = 26.0; // x, z, amount, style
 
 pub const ST_BUILD: u8 = 0;
 pub const ST_WAVE: u8 = 1;
@@ -147,6 +148,7 @@ pub struct Tower {
     pub timer: f32,
     pub timer2: f32,
     pub stars: u32,
+    pub oc: u32,
     pub st: Stats,
 }
 
@@ -238,6 +240,7 @@ pub struct Perks {
     pub od_charge: f32,
     pub cost_mult: f32,
     pub orbital_cd: f32,
+    pub hp: f32,
 }
 
 pub struct Game {
@@ -295,7 +298,7 @@ fn dist2(ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
 
 pub fn hp_mult(w: u32) -> f32 {
     let x = (w.max(1) - 1) as f32;
-    let mut m = 1.0 + 0.12 * x + 0.009 * x * x;
+    let mut m = 1.0 + 0.12 * x + 0.008 * x * x + 0.0003 * x * x * x;
     if w > WIN_WAVE {
         m *= 1.09f32.powf((w - WIN_WAVE) as f32);
     }
@@ -341,6 +344,7 @@ impl Game {
             cost_mult: if perks.cost_mult <= 0.0 { 1.0 } else { perks.cost_mult },
             od_charge: if perks.od_charge <= 0.0 { 1.0 } else { perks.od_charge },
             orbital_cd: if perks.orbital_cd <= 0.0 { 1.0 } else { perks.orbital_cd },
+            hp: if perks.hp <= 0.0 { 1.0 } else { perks.hp },
             ..perks
         };
         let lives = 20 + perks.lives;
@@ -438,7 +442,8 @@ impl Game {
     pub fn upgrade_cost(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         if t.level >= MAX_LEVEL {
-            return -1.0;
+            // overclock: endless upgrades past the ultimate
+            return (BASE_COST[t.kind as usize] * UP_MULT[6] * 0.6 * 1.45f32.powi(t.oc as i32) * self.perks.cost_mult).round();
         }
         (BASE_COST[t.kind as usize] * UP_MULT[(t.level + 1) as usize] * self.perks.cost_mult).round()
     }
@@ -503,6 +508,21 @@ impl Game {
         let cost = self.upgrade_cost(ti);
         if cost < 0.0 || self.credits < cost {
             return false;
+        }
+        if self.towers[ti].level >= MAX_LEVEL {
+            self.credits -= cost;
+            let t = &mut self.towers[ti];
+            t.oc += 1;
+            t.invested += cost;
+            t.flash = 1.0;
+            let (x, z, kind, oc) = (t.x, t.z, t.kind, t.oc);
+            let c = TOWER_COLOR[kind as usize];
+            self.ring(x, z, 0.2, 2.5, 0.15, [1.0, 0.85, 0.3], 0.8, 0);
+            self.burst(x, 0.8, z, 60, 5.0, c, 1.0, 0.07, 1);
+            self.beam([x, 0.0, z], [x, 14.0, z], [1.0, 0.85, 0.3], 0.3, 0.7, 2);
+            self.ev(EV_SHOCK, x, z, 0.6, 0.0, 0.0);
+            self.ev(EV_UPGRADE, kind as f32, (6 + oc) as f32, x, z, self.towers[ti].branch as f32);
+            return true;
         }
         let t = &mut self.towers[ti];
         if t.level == 3 {
@@ -579,7 +599,7 @@ impl Game {
         self.wave += 1;
         let w = self.wave;
         let list = crate::waves::gen_wave(w, self.paths.len() as u32, self.map as u32);
-        let hpm = hp_mult(w) * MAPS[self.map].hp_mult;
+        let hpm = hp_mult(w) * MAPS[self.map].hp_mult * self.perks.hp;
         let t0 = self.time + 0.5;
         let mut boss = -1.0;
         for (t, kind, path) in list {
@@ -666,8 +686,18 @@ impl Game {
             }
             e.hp -= d;
         }
+        let total = dmg * (1.0 + e.amp);
+        let (ex, ez) = (e.x, e.z);
         e.hit = 1.0;
         e.reveal_t = e.reveal_t.max(0.4);
+        let big = src < 0 || (src as usize) < self.towers.len() && {
+            let k = self.towers[src as usize].kind;
+            k == RAIL || (k == MORTAR && self.towers[src as usize].level >= 4) || (k == AMP && self.towers[src as usize].level >= 4)
+        };
+        if big && total >= 40.0 {
+            let style = if src < 0 { 2.0 } else { self.towers[src as usize].kind as f32 };
+            self.ev(EV_DMG, ex, ez, total, style, 0.0);
+        }
         if src >= 0 && (src as usize) < self.towers.len() {
             self.towers[src as usize].dealt += dmg;
         }
@@ -694,7 +724,7 @@ impl Game {
             self.best_combo = self.combo;
         }
         let cm = 1.0 + (self.combo.min(200) as f32) / 400.0;
-        let reward = (e.reward * cm * (1.0 + e.wave as f32 * 0.01)).round();
+        let reward = (e.reward * cm * (1.0 + e.wave as f32 * 0.005)).round();
         self.credits += reward;
         self.earned += reward;
         if self.od_t <= 0.0 {
@@ -765,7 +795,7 @@ impl Game {
         let r2 = range * range;
         let mut best: Vec<(f32, usize)> = Vec::new();
         for (i, e) in self.enemies.iter().enumerate() {
-            if !self.visible(e) || dist2(x, z, e.x, e.z) > r2 || e.dist < 0.3 {
+            if !self.visible(e) || dist2(x, z, e.x, e.z) > r2 {
                 continue;
             }
             let s = self.score(e, prio, x, z);
@@ -848,12 +878,12 @@ impl Game {
     pub fn dmg_mult(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 1.5 } else { 1.0 };
-        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od
+        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od * (1.0 + 0.3 * t.oc as f32)
     }
     pub fn rate_mult(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 2.0 } else { 1.0 };
-        (1.0 + t.buff_rate) * od * (1.0 + t.ramp)
+        (1.0 + t.buff_rate) * od * (1.0 + t.ramp) * (1.0 + 0.05 * t.oc as f32)
     }
     pub fn range_of(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
@@ -997,7 +1027,7 @@ impl Game {
         }
         if self.state == ST_WAVE && !self.wave_active() {
             let w = self.wave;
-            let bonus = (40.0 + 8.0 * w as f32).round();
+            let bonus = (30.0 + 6.0 * w as f32).round();
             let interest = (self.credits * (0.03 + self.perks.interest)).min(150.0 + 15.0 * w as f32).floor();
             let mut income = 0.0;
             for t in &self.towers {
@@ -1062,7 +1092,7 @@ impl Game {
                 v = 0.0;
             }
             if e.max_shield > 0.0 && e.shield < e.max_shield {
-                e.shield = (e.shield + e.max_shield * 0.05 * dt).min(e.max_shield);
+                e.shield = (e.shield + e.max_shield * if boss { 0.015 } else { 0.05 } * dt).min(e.max_shield);
             }
             e.dist += v * dt;
             e.rot += dt * (0.8 + d.speed * 1.5);

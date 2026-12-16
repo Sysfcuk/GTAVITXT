@@ -14,7 +14,7 @@ pub const TOWER_KINDS: usize = 6;
 
 pub const BASE_COST: [f32; TOWER_KINDS] = [100.0, 250.0, 175.0, 200.0, 150.0, 225.0];
 /// Cost of reaching level N, as a multiple of the base cost.
-pub const UP_MULT: [f32; 7] = [0.0, 1.0, 0.75, 1.4, 2.6, 5.5, 13.0];
+pub const UP_MULT: [f32; 7] = [0.0, 1.0, 0.75, 1.4, 2.6, 6.0, 15.0];
 pub const MAX_LEVEL: u8 = 6;
 
 /// Hue of each tower, HDR linear RGB.
@@ -275,7 +275,7 @@ pub const ENEMIES: [EnemyDef; ENEMY_KINDS] = [
     EnemyDef { hp: 110.0, speed: 0.85, reward: 14.0, armor: 0.0, lives: 1, size: 0.33, shield: 0.0, cost: 4.0, interval: 1.2 },
     EnemyDef { hp: 2400.0, speed: 0.42, reward: 250.0, armor: 8.0, lives: 10, size: 0.75, shield: 0.0, cost: 60.0, interval: 4.0 },
     EnemyDef { hp: 9000.0, speed: 0.38, reward: 600.0, armor: 14.0, lives: 20, size: 0.95, shield: 3000.0, cost: 150.0, interval: 6.0 },
-    EnemyDef { hp: 40000.0, speed: 0.33, reward: 2000.0, armor: 22.0, lives: 1000, size: 1.2, shield: 8000.0, cost: 400.0, interval: 8.0 },
+    EnemyDef { hp: 22000.0, speed: 0.33, reward: 2000.0, armor: 22.0, lives: 1000, size: 1.2, shield: 8000.0, cost: 400.0, interval: 8.0 },
 ];
 
 pub fn is_boss(kind: u8) -> bool {
@@ -294,7 +294,7 @@ pub const MAPS: [MapDef; 3] = [
     MapDef {
         name: "TYRELL BOULEVARD",
         paths: &[&[(1, -2), (1, 2), (7, 2), (7, 5), (1, 5), (1, 8), (7, 8), (7, 11), (4, 11), (4, 13)]],
-        hp_mult: 1.0,
+        hp_mult: 0.9,
     },
     MapDef {
         name: "CHINATOWN RAIN",
@@ -307,7 +307,7 @@ pub const MAPS: [MapDef; 3] = [
     MapDef {
         name: "OFF-WORLD DOCKS",
         paths: &[&[(7, -2), (7, 1), (1, 1), (1, 12), (7, 12), (7, 4), (4, 4), (4, 9)]],
-        hp_mult: 1.2,
+        hp_mult: 1.25,
     },
 ];
 

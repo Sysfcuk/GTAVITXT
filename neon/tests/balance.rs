@@ -44,6 +44,7 @@ fn best_cell(g: &Game, r: f32) -> Option<(i32, i32)> {
 /// skill: 0 = naive (one tower type, no branches), 1 = mixed builds
 fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
     let mut g = Game::new(map, 1234, Perks::default());
+    g.max_parts = 0;
     let order: &[u8] = if skill == 0 { &[PULSE] } else { &[PULSE, MORTAR, TESLA, CRYO, PULSE, RAIL, AMP, MORTAR, TESLA, PULSE] };
     let mut nb = 0usize;
     let mut beat_t = 0.0;
@@ -88,7 +89,7 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
             g.next_wave();
         }
         // run until the wave clears
-        let mut t = 0.0;
+        let mut t = 0.0f32;
         while g.wave_active() && g.state != ST_OVER && t < 600.0 {
             g.tick(dt);
             beat_t += dt;
@@ -114,10 +115,19 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
                 }
                 g.orbital(bx, bz);
             }
+            if g.wave == 40 && std::env::var("D40").is_ok() && (t*2.0) as i32 % 10 == 0 && ((t-dt)*2.0) as i32 % 10 != 0 {
+                let v: Vec<_> = g.enemies.iter().filter(|e| e.alive).map(|e| (e.kind, e.dist as i32, e.hp as i32, e.shield as i32)).take(5).collect();
+                println!("   t{:.0} lives {} {:?}", t, g.lives, v);
+            }
             g.events.clear();
         }
         if g.wave % 10 == 0 && std::env::var("TRACE").is_ok() {
             println!("   w{} lives {} earned {:.0} towers {} lvls {:?}", g.wave, g.lives, g.earned, g.towers.len(), g.towers.iter().map(|t| t.level).collect::<Vec<_>>());
+        }
+        if t >= 600.0 {
+            let v: Vec<_> = g.enemies.iter().filter(|e| e.alive).map(|e| (e.kind, e.dist as i32, e.hp as i32, e.stun_t as i32)).take(8).collect();
+            println!("   STUCK w{} alive {} {:?}", g.wave, g.alive, v);
+            break;
         }
         if g.state == ST_VICTORY {
             g.state = ST_BUILD;
@@ -126,11 +136,34 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
     (g.wave, g.lives, g.earned, g.best_combo)
 }
 
+/// Fast check for CI: a decent bot survives the opening on every sector,
+/// and a one-tower bot does not cruise.
 #[test]
-fn balance_report() {
+fn smoke_early_game() {
     for map in 0..MAPS.len() {
+        let (w, lives, _, _) = play(map, 1, 12);
+        assert!(w >= 12 && lives > 0, "mixed bot lost early on map {map}: wave {w}");
+        let (w, _, _, _) = play(map, 0, 30);
+        assert!(w < 30, "single-tower bot reached wave 30 on map {map}");
+    }
+}
+
+/// Full balance report: `cargo test --release -- --ignored --nocapture`
+/// (MAP= and SKILL= narrow it, TRACE=1 prints every 10 waves).
+#[test]
+#[ignore]
+fn balance_report() {
+    let only_map: Option<usize> = std::env::var("MAP").ok().and_then(|v| v.parse().ok());
+    let only_skill: Option<u32> = std::env::var("SKILL").ok().and_then(|v| v.parse().ok());
+    for map in 0..MAPS.len() {
+        if only_map.map_or(false, |m| m != map) {
+            continue;
+        }
         for skill in 0..3 {
-            let (w, lives, earned, combo) = play(map, skill, 60);
+            if only_skill.map_or(false, |s| s != skill) {
+                continue;
+            }
+            let (w, lives, earned, combo) = play(map, skill, 50);
             println!(
                 "map {} ({:18}) skill {} -> wave {:2} lives {:3} earned {:8.0} best combo {}",
                 map, MAPS[map].name, skill, w, lives, earned, combo

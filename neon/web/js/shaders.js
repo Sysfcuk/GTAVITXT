@@ -13,6 +13,7 @@ uniform float uBeat;
 uniform float uMirror;
 uniform vec3 uFog;
 uniform float uFogD;
+uniform float uFogStart;
 uniform vec4 uLP[16];
 uniform vec4 uLC[16];
 uniform int uLN;
@@ -22,7 +23,7 @@ float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
 vec3 applyFog(vec3 c, vec3 w){
   float d = length(w - uCam);
-  float f = 1.0 - exp(-max(d - 6.0, 0.0) * uFogD);
+  float f = 1.0 - exp(-max(d - uFogStart, 0.0) * uFogD);
   // height fog: thicker near the ground far away
   float hf = exp(-max(w.y, 0.0) * 0.08);
   f = clamp(f * (0.6 + 0.4*hf), 0.0, 1.0);
@@ -282,12 +283,12 @@ void main(){
   // asphalt base + puddles
   float n1 = noise(p * 1.3), n2 = noise(p * 6.0);
   float puddle = smoothstep(0.45, 0.65, noise(p * 0.45 + 3.0));
-  vec3 c = vec3(0.018, 0.016, 0.03) * (0.7 + 0.5*n2);
+  vec3 c = vec3(0.010, 0.008, 0.018) * (0.7 + 0.5*n2);
   float wet = mix(0.35, 0.95, puddle);
 
   // lighting from point lights (neon spill on the wet street)
   vec3 lights = pointLights(vW + vec3(0,0.0,0), vec3(0,1,0), 2.0 + 3.0*wet, V);
-  c += lights * 0.25;
+  c += lights * 0.12;
 
   vec3 em = vec3(0);
   if (onBoard) {

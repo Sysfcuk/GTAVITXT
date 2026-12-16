@@ -27,6 +27,8 @@ jobs:
         run: rustup target add wasm32-unknown-unknown
       - name: Test
         run: cargo test
+      - name: Test NEON OVERDRIVE
+        run: cd neon && cargo test --release
       - name: Build site
         run: ./site.sh
       - name: Setup Pages

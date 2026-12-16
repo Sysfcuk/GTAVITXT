@@ -89,6 +89,7 @@ export class Renderer {
     this.buffers();
     this.buildCity(1337);
     this.signTexture();
+    this.glyphTexture();
   }
 
   programs() {
@@ -108,6 +109,7 @@ export class Renderer {
       streak: compile(gl, S.FS_VS, S.STREAK_FS, 'streak'),
       comp: compile(gl, S.FS_VS, S.COMP_FS, 'comp'),
       sign: compile(gl, SIGN_VS, SIGN_FS, 'sign'),
+      num: compile(gl, NUM_VS, NUM_FS, 'num'),
     };
   }
 
@@ -194,11 +196,55 @@ export class Renderer {
     this.ringV = instVAO([4, 4, 2], 10);
     this.barV = instVAO([4, 4], 8);
     this.signV = instVAO([4, 4, 4], 12);
+    this.numV = instVAO([4, 4, 2], 10);
+    this.nums = new FloatList(10, 256);
+    this.numbers = [];
     gl.bindVertexArray(null);
     this.beams = new FloatList(14, 512);
     this.parts = new FloatList(12, 4096);
     this.rings = new FloatList(10, 256);
     this.bars = new FloatList(8, 256);
+  }
+
+  glyphTexture() {
+    const gl = this.gl;
+    const c = document.createElement('canvas');
+    c.width = 2048; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.font = 'italic 900 54px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    GLYPHS.split('').forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
+    this.glyphTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.glyphTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  }
+
+  addNumber(x, z, value, style) {
+    if (this.numbers.length > 50) this.numbers.shift();
+    const cols = { 1: [2.2, 0.5, 1.4], 2: [2.0, 1.2, 2.4], 3: [2.4, 1.1, 0.3], 5: [2.4, 1.9, 0.5], 9: [2.6, 2.1, 0.6] };
+    const text = typeof value === 'string' ? value : fmtNum(value);
+    const big = typeof value === 'number' ? Math.min(1, Math.log10(Math.max(value, 10)) / 6) : 1;
+    this.numbers.push({ x: x + (Math.random() - 0.5) * 0.3, y: 0.9, z, text, col: cols[style] || [2, 2, 2], t: 0, life: 0.9 + big * 0.5, size: 0.28 + big * 0.3 });
+  }
+
+  buildNumbers(dt) {
+    this.nums.reset();
+    for (const n of this.numbers) {
+      n.t += dt;
+      const f = n.t / n.life;
+      const y = n.y + (1 - Math.pow(1 - Math.min(f, 1), 3)) * 1.2;
+      const pop = f < 0.12 ? 1 + (0.12 - f) * 6 : 1;
+      const a = f > 0.7 ? 1 - (f - 0.7) / 0.3 : 1;
+      const L = n.text.length;
+      for (let i = 0; i < L; i++) {
+        const gi = GLYPHS.indexOf(n.text[i]);
+        if (gi < 0) continue;
+        this.nums.push(n.x, y, n.z, n.size * pop, gi, i - L / 2, n.col[0], n.col[1], n.col[2], a);
+      }
+    }
+    this.numbers = this.numbers.filter((n) => n.t < n.life);
   }
 
   signTexture() {
@@ -485,8 +531,8 @@ export class Renderer {
     for (let i = 0; i < nt; i++) {
       const o = i * 14;
       const x = T[o], z = T[o + 1], kind = T[o + 2], lvl = T[o + 3], br = T[o + 4], aim = T[o + 5], fl = T[o + 6];
-      const stars = T[o + 7], buff = T[o + 8], od = T[o + 9], ramp = T[o + 10], reso = T[o + 11], range = T[o + 12];
-      this.towerMesh(x, z, kind, lvl, br, aim, fl, stars, buff, od, ramp, i);
+      const stars = T[o + 7], buff = T[o + 8], od = T[o + 9], ramp = T[o + 10], reso = T[o + 11], range = T[o + 12], oc = T[o + 13];
+      this.towerMesh(x, z, kind, lvl, br, aim, fl, stars, buff, od, ramp, i, oc);
       const c = TOWER_COLOR[kind];
       if (fl > 0.3 && kind !== 4) lights.push({ x, y: 1, z, c, i: fl * (1 + lvl * 0.3), r: 1.6 });
       if (kind === 4) this.rings.push(x, z, range, 0, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, br === 2 ? 0.8 : 1, 6, 0);
@@ -538,13 +584,13 @@ export class Renderer {
     return lights;
   }
 
-  towerMesh(x, z, kind, lvl, br, aim, fl, stars, buff, od, ramp, idx) {
-    const M = this.meshes, t = this.time, beat = this.beat;
+  towerMesh(x, z, kind, lvl, br, aim, fl, stars, buff, od, ramp, idx, oc = 0) {
+    const M = this.meshesScaled(x, z, 1.22), t = this.time, beat = this.beat;
     const c = TOWER_COLOR[kind];
     let col = c;
     if (kind === 4 && br === 2) col = [0.3, 1.0, 0.45];
     if (kind === 4 && br === 1) col = [0.6, 0.85, 1.0];
-    const ei = 1.0 + lvl * 0.18 + od * 0.8;
+    const ei = 1.0 + lvl * 0.18 + od * 0.8 + Math.min(oc, 10) * 0.08;
     const big = 1 + (lvl - 1) * 0.04;
     const flash = fl * 0.5;
     // pad
@@ -650,8 +696,13 @@ export class Renderer {
     }
     // overdrive aura / ultimate halo
     if (lvl >= 6) {
-      M.ring.add.push(x, 1.35 + Math.sin(t * 2 + idx) * 0.05, z, t * 1.5, 0.32, 0.02, 0.32, 0.2 * Math.sin(t + idx), ...col, 3, 1, 0, 0, 1);
+      M.ring.add.push(x, 1.25 + Math.sin(t * 2 + idx) * 0.05, z, t * 1.5, 0.22, 0.015, 0.22, 0.25 * Math.sin(t + idx), ...col, 1.1, 1, 0, 0, 0.8);
+      M.ring.add.push(x, 1.25 + Math.sin(t * 2 + idx) * 0.05, z, -t * 2, 0.16, 0.015, 0.16, -0.3 * Math.sin(t + idx), ...col, 1.1, 1, 0, 0, 0.8);
       this.beams.push(x, 0.3, z, x, 3.5, z, col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 0.06, 1, 2, 0, 0);
+    }
+    for (let k = 0; k < Math.min(oc, 5); k++) {
+      const a = t * (1.2 + k * 0.3) + k * 1.3;
+      M.octa.add.push(x + Math.cos(a) * 0.5, 0.25 + k * 0.12, z + Math.sin(a) * 0.5, a, 0.035, 0.06, 0.035, 0, 1, 0.8, 0.25, 3, 1, 0, 0, 1);
     }
     if (buff > 0) M.ring.add.push(x, 0.12, z, -t, 0.48, 0.015, 0.48, 0, 1, 0.8, 0.2, 1.5 * Math.min(1, buff * 2), 1, 0, 0, 0.6);
     for (let k = 0; k < stars; k++) {
@@ -660,14 +711,31 @@ export class Renderer {
     if (od > 0) M.cyl.add.push(x, 0, z, 0, 0.46, 0.9 + this.beat * 0.3, 0.46, 0, ...col, 0.6, 0, 1, 0, 0.35);
   }
 
+  // Returns mesh batches whose push() scales geometry about the anchor (ax, 0, az).
+  meshesScaled(ax, az, k) {
+    if (!this._scaled) {
+      this._scaled = {};
+      for (const key of MESH_KEYS) {
+        const m = this.meshes[key];
+        const wrap = (batch) => ({
+          push: (x, y, z, ry, sx, sy, sz, rx, ...rest) => batch.push(this._ax + (x - this._ax) * this._k, y * this._k, this._az + (z - this._az) * this._k, ry, sx * this._k, sy * this._k, sz * this._k, rx, ...rest),
+        });
+        this._scaled[key] = { op: wrap(m.op), add: wrap(m.add) };
+      }
+    }
+    this._ax = ax; this._az = az; this._k = k;
+    return this._scaled;
+  }
+
   enemyMesh(x, y, z, kind, rot, hp, sh, hit, s, flags, heading, lights) {
     const M = this.meshes, t = this.time;
+    s *= 1.25;
     let c = ENEMY_COLOR[kind];
     const cloaked = flags & 1, slowed = flags & 2, stunned = flags & 4, amped = flags & 8;
     if (slowed) c = [c[0] * 0.5 + 0.3, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.6];
     let flash = hit * 0.8 + (stunned ? 0.3 + 0.3 * Math.sin(t * 40) : 0);
     const holo = amped ? 0.8 : 0;
-    const ei = 1.6;
+    const ei = 2.4;
     const B = cloaked ? 'add' : 'op';
     const alpha = cloaked ? 0.22 + 0.1 * Math.sin(t * 10 + x) : 1;
     if (cloaked) flash = 0;
@@ -768,7 +836,8 @@ export class Renderer {
       if (m.add.n) { gl.bindBuffer(gl.ARRAY_BUFFER, m.iboA); gl.bufferData(gl.ARRAY_BUFFER, m.add.data.subarray(0, m.add.n * INST_F), gl.DYNAMIC_DRAW); }
     }
     const up = (v, list) => { gl.bindBuffer(gl.ARRAY_BUFFER, v.buf); gl.bufferData(gl.ARRAY_BUFFER, list.data.subarray(0, list.n * list.stride), gl.DYNAMIC_DRAW); };
-    up(this.beamV, this.beams); up(this.partV, this.parts); up(this.ringV, this.rings); up(this.barV, this.bars);
+    this.buildNumbers(dt);
+    up(this.beamV, this.beams); up(this.partV, this.parts); up(this.ringV, this.rings); up(this.barV, this.bars); up(this.numV, this.nums);
 
     const fog = [0.06, 0.016, 0.1];
     this.fog = fog;
@@ -808,6 +877,7 @@ export class Renderer {
     if (u.uMirror) gl.uniform1f(u.uMirror, mirror ? 1 : 0);
     if (u.uFog) gl.uniform3fv(u.uFog, this.fog);
     if (u.uFogD) gl.uniform1f(u.uFogD, 0.016);
+    if (u.uFogStart) gl.uniform1f(u.uFogStart, (this.cam ? this.cam.dist : 20) + 6);
     if (u.uLP) { gl.uniform4fv(u.uLP, this.L.LP); gl.uniform4fv(u.uLC, this.L.LC); gl.uniform1i(u.uLN, this.L.ln); }
     if (u.uRight) {
       const r = this.right, up = this.up;
@@ -902,6 +972,15 @@ export class Renderer {
       gl.uniform3f(rp.u.uCenter, this.W / 2, 0, this.H / 2 + 2);
       gl.bindVertexArray(this.emptyVAO);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.quality.rain);
+    }
+    if (!mirror && this.nums.n) {
+      gl.disable(gl.DEPTH_TEST);
+      const np = this.P.num;
+      this.common(np, false);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.glyphTex); gl.uniform1i(np.u.uTex, 0);
+      gl.bindVertexArray(this.numV.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.nums.n);
+      gl.enable(gl.DEPTH_TEST);
     }
     if (!mirror && this.bars.n) {
       gl.disable(gl.DEPTH_TEST);
@@ -1001,6 +1080,39 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
   }
 }
+
+const GLYPHS = '0123456789.KMB+¢×!-';
+function fmtNum(v) {
+  if (v >= 1e9) return (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'B';
+  if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M';
+  if (v >= 1e4) return (v / 1e3).toFixed(0) + 'K';
+  return String(Math.round(v));
+}
+
+const NUM_VS = `#version 300 es
+precision highp float;
+uniform mat4 uVP; uniform vec3 uRight; uniform vec3 uUp;
+layout(location=0) in vec4 iA; // pos, size
+layout(location=1) in vec4 iB; // glyph, offset, r, g
+layout(location=2) in vec2 iC; // b, alpha
+out vec2 vUv; out vec4 vC;
+void main(){
+  vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
+  float s = iA.w;
+  vec3 p = iA.xyz + uRight * (iB.y + q.x) * s * 0.62 + uUp * (q.y - 0.5) * s + uRight * (q.y - 0.5) * s * 0.12;
+  vUv = vec2((iB.x + 0.08 + q.x * 0.84) / 32.0, 1.0 - q.y);
+  vC = vec4(iB.z, iB.w, iC.x, iC.y);
+  gl_Position = uVP * vec4(p, 1.0);
+}`;
+const NUM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+in vec2 vUv; in vec4 vC;
+out vec4 o;
+void main(){
+  float a = texture(uTex, vUv).a;
+  o = vec4(vC.rgb * a * vC.a, 1.0);
+}`;
 
 function hsv(h) {
   h = (h - Math.floor(h)) * 6;

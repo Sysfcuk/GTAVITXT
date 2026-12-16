@@ -119,8 +119,15 @@ function layoutSafe() {
 // ---------------------------------------------------------------- game setup
 function perkValue(id) { return save.perks[id] || 0; }
 
+const DIFFS = [
+  { name: 'NORMAL', hp: 1, shards: 1 },
+  { name: 'HARD', hp: 1.6, shards: 1.5 },
+  { name: 'NIGHTMARE', hp: 2.6, shards: 2.5 },
+];
 function startGame(map) {
   G.map = map;
+  G.diff = save.settings.diff || 0;
+  W.set_difficulty(DIFFS[G.diff].hp);
   W.set_perks(perkValue('credits') * 60, perkValue('lives') * 4, perkValue('interest') * 0.01, 1 + perkValue('od') * 0.15, 1 - perkValue('cost') * 0.04, 1 - perkValue('orbital') * 0.12);
   W.init(map, (Math.random() * 1e9) | 0);
   W.set_quality(R.quality.maxParts);
@@ -139,7 +146,7 @@ function startGame(map) {
   A.menu = false; A.intensity = 0; A.boss = false;
   R.desat = 0;
   layoutSafe();
-  announce(SECTORS[map].name, 'SECTOR ' + (map + 1), '#29e8ff');
+  announce(SECTORS[map].name, 'SECTOR ' + (map + 1) + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), G.diff === 2 ? '#ff2050' : '#29e8ff');
   if (!save.tutorial) {
     setTimeout(() => toast('Tap an empty tile, then pick a tower'), 1800);
     setTimeout(() => toast('Tap ▶ to send the first wave'), 4200);
@@ -165,6 +172,7 @@ function loadMap() {
 
 // attract mode behind the title screen: a pre-built defense fights endlessly
 function startDemo() {
+  W.set_difficulty(1);
   W.set_perks(0, 1000, 0, 1, 1, 1);
   W.init(0, 7);
   W.set_quality(R.quality.maxParts);
@@ -261,7 +269,8 @@ function handleEvents(ev, quiet) {
     const t = ev[i], a = ev[i + 1], b = ev[i + 2], c = ev[i + 3], d = ev[i + 4], e = ev[i + 5];
     switch (t) {
       case 1: if (!quiet || Math.random() < 0.3) A.shoot(a, d, e); break;
-      case 3: if (!quiet) A.kill(c, a); break;
+      case 3: if (!quiet) { A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); } break;
+      case 26: R.addNumber(a, b, c, d); break;
       case 4: A.explode(c, d === 2); R.addLight(a, 0.6, b, d === 1 ? [1, 0.2, 0.6] : [1, 0.5, 0.15], 2 + c * 2, 1.5 + c, 0.35); break;
       case 5: if (!quiet) onLeak(a, b); break;
       case 6: if (!quiet) onWave(a, b); break;
@@ -269,7 +278,7 @@ function handleEvents(ev, quiet) {
       case 9: if (!quiet) onCombo(a); break;
       case 10: A.overdrive(); announce('OVERDRIVE', 'ALL TOWERS ×2 FIRE RATE', '#ff2a9a'); R.flash = 0.5; vibrate([30, 40, 60]); break;
       case 11: A.build(a); break;
-      case 12: A.upgrade(b); if (b >= 6 && !quiet) { announce(upgradeName(a, b, e), 'ULTIMATE ONLINE', TOWERS[a].css); R.flash = 0.35; } break;
+      case 12: A.upgrade(Math.min(b, 7)); if (b === 6 && !quiet) { announce(upgradeName(a, b, e), 'ULTIMATE ONLINE', TOWERS[a].css); R.flash = 0.35; } else if (b > 6 && !quiet) toast(`${TOWERS[a].short} OVERCLOCK +${b - 6}`); break;
       case 13: A.sell(); break;
       case 14: onGameOver(false); break;
       case 15: onGameOver(true); break;
@@ -345,7 +354,7 @@ function onGameOver(victory) {
   const wave = hud[3];
   const prevBest = save.best[G.map] || 0;
   const reached = victory ? wave : Math.max(0, wave - 1);
-  const shards = Math.floor(reached * (1 + G.map * 0.25)) + G.runStats.bosses * 5 + (victory ? 40 : 0);
+  const shards = Math.floor((reached * (1 + G.map * 0.25) + G.runStats.bosses * 5 + (victory ? 40 : 0)) * DIFFS[G.diff].shards);
   save.shards += shards;
   save.runs++;
   const newBest = reached > prevBest;
@@ -556,13 +565,15 @@ function statCells(kind, s, dm, rm, range) {
 function renderSheet() {
   const i = G.selTower;
   if (i < 0) return;
-  const info = Float32Array.from(f32(W.tower_info(i), 32));
+  const info = Float32Array.from(f32(W.tower_info(i), 40));
   const kind = info[18], level = info[19], branch = info[20];
   const T = TOWERS[kind];
   const credits = f32(W.hud_ptr(), 32)[0];
   $('sheet').style.setProperty('--c', T.css);
   let title = T.name;
   if (branch) title = (branch === 1 ? T.A : T.B).lv[Math.max(0, level - 4)][0];
+  const oc = info[32] | 0;
+  if (oc > 0) title += ' +' + oc;
   $('s-name').textContent = title;
   const stars = '★'.repeat(info[29]);
   $('s-sub').textContent = `LEVEL ${level}${branch ? ' · ' + (branch === 1 ? T.A.name : T.B.name) : ''} ${stars}  · ${fmt(info[24])} KILLS · ${fmt(info[25])} DMG`;
@@ -574,7 +585,7 @@ function renderSheet() {
   // upgrades
   const cost = info[27];
   const ups = $('s-ups');
-  const key = `${i}:${level}:${branch}:${credits >= cost}`;
+  const key = `${i}:${level}:${branch}:${info[32]}:${credits >= cost}`;
   if (ups._key !== key) {
     ups._key = key;
     ups.innerHTML = '';
@@ -589,9 +600,8 @@ function renderSheet() {
       ups.appendChild(b);
     };
     if (level >= 6) {
-      const d = document.createElement('div'); d.className = 'upbtn max';
-      d.innerHTML = '<div class="un">MAXED OUT</div><div class="ud">This tower is at its ultimate form.</div>';
-      ups.appendChild(d);
+      mk(`OVERCLOCK +${oc + 1}`, '+30% damage and +5% fire rate. Stacks forever.', branch, false);
+      ups.lastChild.classList.add('max');
     } else if (level < 3) {
       const [nm, desc] = T.base[level - 1];
       mk(nm, desc, 0, false);
@@ -735,6 +745,7 @@ $('o-continue').addEventListener('click', () => {
 
 function quitToMenu() {
   screenStack = [];
+  G.mode = 'title';
   G.paused = false;
   A.setPaused(false);
   $('hud').classList.add('hidden');
@@ -749,6 +760,16 @@ function quitToMenu() {
 function renderSectors() {
   const list = $('sector-list');
   list.innerHTML = '';
+  const diff = document.createElement('div');
+  diff.className = 'diff';
+  DIFFS.forEach((d, i) => {
+    const b = document.createElement('button');
+    b.textContent = d.name + (d.shards > 1 ? ` ◆×${d.shards}` : '');
+    b.classList.toggle('on', (save.settings.diff || 0) === i);
+    b.addEventListener('click', () => { save.settings.diff = i; persist(); A.tap(); renderSectors(); });
+    diff.appendChild(b);
+  });
+  list.appendChild(diff);
   SECTORS.forEach((s, i) => {
     const locked = s.unlock && (save.best[s.unlock[0]] || 0) < s.unlock[1];
     const b = document.createElement('button');

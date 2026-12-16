@@ -15,7 +15,7 @@ pub const BEAM_F: usize = 14;
 pub const PART_F: usize = 12;
 pub const RING_F: usize = 10;
 pub const HUD_F: usize = 32;
-pub const INFO_F: usize = 32;
+pub const INFO_F: usize = 40;
 
 struct Bufs {
     towers: Vec<f32>,
@@ -39,7 +39,7 @@ struct World {
 }
 
 static mut WORLD: Option<World> = None;
-static mut PERKS: Perks = Perks { credits: 0.0, lives: 0, interest: 0.0, od_charge: 1.0, cost_mult: 1.0, orbital_cd: 1.0 };
+static mut PERKS: Perks = Perks { credits: 0.0, lives: 0, interest: 0.0, od_charge: 1.0, cost_mult: 1.0, orbital_cd: 1.0, hp: 1.0 };
 
 #[allow(static_mut_refs)]
 fn w() -> &'static mut World {
@@ -71,7 +71,15 @@ fn w() -> &'static mut World {
 #[no_mangle]
 pub extern "C" fn set_perks(credits: f32, lives: i32, interest: f32, od: f32, cost: f32, orbital: f32) {
     unsafe {
-        PERKS = Perks { credits, lives, interest, od_charge: od, cost_mult: cost, orbital_cd: orbital };
+        PERKS = Perks { credits, lives, interest, od_charge: od, cost_mult: cost, orbital_cd: orbital, hp: PERKS.hp };
+    }
+}
+
+/// Difficulty: enemy HP multiplier for the next `init`.
+#[no_mangle]
+pub extern "C" fn set_difficulty(hp: f32) {
+    unsafe {
+        PERKS.hp = hp;
     }
 }
 
@@ -243,6 +251,7 @@ pub extern "C" fn tower_info(ti: u32) -> *const f32 {
     b[29] = t.stars as f32;
     b[30] = t.reso as f32;
     b[31] = t.buff_rate + t.buff_dmg + t.buff_range;
+    b[32] = t.oc as f32;
     b.as_ptr()
 }
 
@@ -298,7 +307,7 @@ pub extern "C" fn render() {
             t.ramp,
             t.reso as f32,
             g.range_of(i),
-            t.timer,
+            t.oc as f32,
         ]);
     }
 
@@ -361,10 +370,10 @@ pub extern "C" fn render() {
     // projectiles render as particles
     for p in g.projs.iter() {
         let (sz, k, a) = match p.kind {
-            0 => (0.07, 1.0, 1.0),
-            3 => (0.05, 1.0, 1.0),
-            1 => (0.16, 0.0, 1.0),
-            _ => (0.09, 0.0, 1.0),
+            0 => (0.11, 1.0, 1.0),
+            3 => (0.07, 1.0, 1.0),
+            1 => (0.2, 0.0, 1.0),
+            _ => (0.11, 0.0, 1.0),
         };
         let s = if p.kind == 0 || p.kind == 3 { 2.2 } else { 2.5 };
         b.parts.extend_from_slice(&[

@@ -142,3 +142,19 @@ with a content hash so browsers never mix cached old files with new ones.
 
 Dependencies: `serde` and `toml` for the content files. Building needs
 `rustup target add wasm32-unknown-unknown`.
+
+## Also here: NEON OVERDRIVE
+
+A synthwave tower defense for phones, in `neon/`: a Rust simulation compiled to
+WebAssembly, a WebGL2 renderer with HDR bloom, wet-street reflections and AgX
+tone mapping, and a procedural soundtrack that reacts to the fight. It
+installs as an offline PWA.
+
+Play it at https://sysfcuk.github.io/GTAVITXT/neon/ once deployed, or locally:
+
+```sh
+./neon/build.sh
+python3 -m http.server -d neon/web 8080
+```
+
+See [neon/DESIGN.md](neon/DESIGN.md) for the game design.
