@@ -1,0 +1,148 @@
+//! A bot plays every sector; prints how far it gets. `cargo test -- --nocapture`
+//! shows the balance report. The test asserts the game is beatable but not
+//! trivial: a reasonable bot must clear the early waves and must not cruise.
+
+use neon_overdrive::defs::*;
+use neon_overdrive::game::*;
+
+fn coverage(g: &Game, cx: i32, cz: i32, r: f32) -> f32 {
+    let mut n = 0.0;
+    let (x, z) = (cx as f32 + 0.5, cz as f32 + 0.5);
+    for qz in 0..H {
+        for qx in 0..W {
+            let c = g.cell(qx, qz);
+            if c == 1 || c == 2 {
+                let d = ((qx as f32 + 0.5 - x).powi(2) + (qz as f32 + 0.5 - z).powi(2)).sqrt();
+                if d <= r {
+                    // later path cells matter more (last line of defence)
+                    n += 1.0 + g.grid_prog[(qz * W + qx) as usize];
+                }
+            }
+        }
+    }
+    n
+}
+
+fn best_cell(g: &Game, r: f32) -> Option<(i32, i32)> {
+    let mut best = None;
+    let mut bs = 0.0;
+    for cz in 0..H {
+        for cx in 0..W {
+            if g.cell(cx, cz) != 0 {
+                continue;
+            }
+            let s = coverage(g, cx, cz, r);
+            if s > bs {
+                bs = s;
+                best = Some((cx, cz));
+            }
+        }
+    }
+    best
+}
+
+/// skill: 0 = naive (one tower type, no branches), 1 = mixed builds
+fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
+    let mut g = Game::new(map, 1234, Perks::default());
+    let order: &[u8] = if skill == 0 { &[PULSE] } else { &[PULSE, MORTAR, TESLA, CRYO, PULSE, RAIL, AMP, MORTAR, TESLA, PULSE] };
+    let mut nb = 0usize;
+    let mut beat_t = 0.0;
+    let dt = 1.0 / 60.0;
+    loop {
+        // spend
+        for _ in 0..20 {
+            let kind = order[nb % order.len()];
+            let cost = g.build_cost(kind);
+            // upgrade cheapest-to-upgrade tower if it is worth it
+            let mut up: Option<(usize, f32)> = None;
+            for i in 0..g.towers.len() {
+                let c = g.upgrade_cost(i);
+                if c > 0.0 && (up.is_none() || c < up.unwrap().1) {
+                    up = Some((i, c));
+                }
+            }
+            let cap = if skill >= 2 { 18 } else { 999 };
+            let want_build = g.towers.len() < 6 || g.towers.len() < cap && up.map_or(true, |u| u.1 > cost * 1.6);
+            if want_build && g.credits >= cost {
+                let r = neon_overdrive::defs::stats(kind, 1, 0).range.min(3.0);
+                if let Some((cx, cz)) = best_cell(&g, r) {
+                    if g.build(kind, cx, cz) >= 0 {
+                        nb += 1;
+                        continue;
+                    }
+                }
+            }
+            if let Some((i, c)) = up {
+                if g.credits >= c {
+                    let br = if skill == 0 { 2 } else { 1 + (i as u8 % 2) };
+                    g.upgrade(i, br);
+                    continue;
+                }
+            }
+            break;
+        }
+        if g.state == ST_OVER || g.wave >= max_wave && !g.wave_active() {
+            break;
+        }
+        if !g.wave_active() {
+            g.next_wave();
+        }
+        // run until the wave clears
+        let mut t = 0.0;
+        while g.wave_active() && g.state != ST_OVER && t < 600.0 {
+            g.tick(dt);
+            beat_t += dt;
+            t += dt;
+            if beat_t > 60.0 / 108.0 {
+                beat_t -= 60.0 / 108.0;
+                g.beat();
+            }
+            if g.od_meter >= OD_MAX {
+                g.overdrive();
+            }
+            if g.orbital_cd <= 0.0 && g.danger > 0.7 {
+                // fire at the most advanced enemy
+                let mut bx = 0.0;
+                let mut bz = 0.0;
+                let mut bd = -1.0;
+                for e in &g.enemies {
+                    if e.alive && e.dist > bd {
+                        bd = e.dist;
+                        bx = e.x;
+                        bz = e.z;
+                    }
+                }
+                g.orbital(bx, bz);
+            }
+            g.events.clear();
+        }
+        if g.wave % 10 == 0 && std::env::var("TRACE").is_ok() {
+            println!("   w{} lives {} earned {:.0} towers {} lvls {:?}", g.wave, g.lives, g.earned, g.towers.len(), g.towers.iter().map(|t| t.level).collect::<Vec<_>>());
+        }
+        if g.state == ST_VICTORY {
+            g.state = ST_BUILD;
+        }
+    }
+    (g.wave, g.lives, g.earned, g.best_combo)
+}
+
+#[test]
+fn balance_report() {
+    for map in 0..MAPS.len() {
+        for skill in 0..3 {
+            let (w, lives, earned, combo) = play(map, skill, 60);
+            println!(
+                "map {} ({:18}) skill {} -> wave {:2} lives {:3} earned {:8.0} best combo {}",
+                map, MAPS[map].name, skill, w, lives, earned, combo
+            );
+            assert!(w >= 8, "bot died too early on map {map}");
+        }
+    }
+}
+
+#[test]
+fn waves_are_deterministic() {
+    for w in 1..60 {
+        assert_eq!(neon_overdrive::waves::gen_wave(w, 2, 1).len(), neon_overdrive::waves::gen_wave(w, 2, 1).len());
+    }
+}

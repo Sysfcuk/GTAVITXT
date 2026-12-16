@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0212">
+<meta name="description" content="NEON OVERDRIVE: a synthwave tower defense. Hold the line against the machines in a rain-soaked neon city.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neon Overdrive">
+<title>NEON OVERDRIVE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<!-- in-game HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-row">
+    <div class="stat lives" title="Core integrity"><i class="ico-core"></i><span id="h-lives">20</span></div>
+    <div class="stat credits" title="Credits"><i class="ico-cred">¢</i><span id="h-credits">0</span></div>
+    <div class="stat wave" title="Wave"><small>WAVE</small><span id="h-wave">0</span><small id="h-wavemax">/40</small></div>
+    <div class="hud-btns">
+      <button id="b-speed" class="chip" aria-label="Game speed">1×</button>
+      <button id="b-pause" class="chip" aria-label="Pause">❚❚</button>
+    </div>
+  </div>
+  <div id="bossbar" class="hidden"><span id="boss-name">JUGGERNAUT</span><div class="bar"><div id="boss-fill"></div></div></div>
+  <div id="combo" class="hidden"><span id="combo-n">0</span><small>COMBO</small><div class="cbar"><div id="combo-fill"></div></div></div>
+</div>
+
+<div id="announce"></div>
+<div id="toasts"></div>
+
+<!-- bottom controls -->
+<div id="controls" class="hidden">
+  <div class="abilities">
+    <button id="b-orbital" class="ability" aria-label="Orbital strike"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="17"/><circle class="ring-fg" id="orb-ring" cx="20" cy="20" r="17"/></svg><span>⌖</span><small>ORBITAL</small></button>
+    <button id="b-next" class="next">▶ <span id="next-label">START WAVE 1</span></button>
+    <button id="b-od" class="ability od" aria-label="Overdrive"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="17"/><circle class="ring-fg" id="od-ring" cx="20" cy="20" r="17"/></svg><span>⚡</span><small>OVERDRIVE</small></button>
+  </div>
+  <div id="towerbar"></div>
+</div>
+
+<!-- tower sheet -->
+<div id="sheet" class="hidden">
+  <div class="sheet-head">
+    <div><div id="s-name">PULSE LASER</div><div id="s-sub">LEVEL 1</div></div>
+    <button id="s-close" class="chip" aria-label="Close">✕</button>
+  </div>
+  <div id="s-stats"></div>
+  <div id="s-ups"></div>
+  <div class="sheet-foot">
+    <button id="s-target" class="chip wide">TARGET: FIRST</button>
+    <button id="s-sell" class="chip wide danger">SELL ¢0</button>
+  </div>
+</div>
+
+<!-- menus -->
+<div id="title" class="screen">
+  <div class="logo">
+    <div class="logo-neon">NEON</div>
+    <div class="logo-over">Overdrive</div>
+    <div class="logo-sub">// HOLD THE LINE · 2087</div>
+  </div>
+  <div class="menu">
+    <button id="m-play" class="big">PLAY</button>
+    <button id="m-perks">UPGRADES <span id="m-shards" class="shards"></span></button>
+    <button id="m-settings">SETTINGS</button>
+    <button id="m-install" class="install hidden">⬇ INSTALL APP</button>
+  </div>
+  <div class="foot">tap to wake the city · best played in portrait with sound on</div>
+</div>
+
+<div id="sectors" class="screen hidden">
+  <h2>SELECT SECTOR</h2>
+  <div id="sector-list"></div>
+  <button class="back">◂ BACK</button>
+</div>
+
+<div id="perks" class="screen hidden">
+  <h2>NEURAL UPGRADES</h2>
+  <div class="shard-total">◆ <span id="p-shards">0</span> DATA SHARDS</div>
+  <div id="perk-list"></div>
+  <button class="back">◂ BACK</button>
+</div>
+
+<div id="settings" class="screen hidden">
+  <h2>SETTINGS</h2>
+  <label>MUSIC <input id="set-music" type="range" min="0" max="1" step="0.05"></label>
+  <label>SOUND FX <input id="set-sfx" type="range" min="0" max="1" step="0.05"></label>
+  <label>GRAPHICS <select id="set-quality"><option value="auto">AUTO</option><option value="ultra">ULTRA</option><option value="high">HIGH</option><option value="low">BATTERY SAVER</option></select></label>
+  <label>SCREEN SHAKE <input id="set-shake" type="checkbox"></label>
+  <label>AUTO-START WAVES <input id="set-auto" type="checkbox"></label>
+  <button id="set-install" class="install hidden">⬇ INSTALL APP</button>
+  <button class="back">◂ BACK</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h2>PAUSED</h2>
+  <div class="menu">
+    <button id="p-resume" class="big">RESUME</button>
+    <button id="p-restart">RESTART SECTOR</button>
+    <button id="p-settings">SETTINGS</button>
+    <button id="p-quit">QUIT TO MENU</button>
+  </div>
+</div>
+
+<div id="over" class="screen hidden">
+  <h2 id="o-title">CORE BREACHED</h2>
+  <div id="o-stats"></div>
+  <div class="menu">
+    <button id="o-continue" class="big hidden">ENDLESS MODE ▸</button>
+    <button id="o-retry" class="big">RETRY</button>
+    <button id="o-menu">MENU</button>
+  </div>
+</div>
+
+<div id="ios" class="screen hidden">
+  <h2>INSTALL</h2>
+  <p>On iPhone or iPad: tap <b>Share</b> <span class="ios-share">⎋</span> in Safari, then <b>Add to Home Screen</b>.</p>
+  <p>It runs full screen and works offline.</p>
+  <button class="back">◂ OK</button>
+</div>
+
+<div id="boot"><div class="boot-text">BOOTING NEURAL GRID<span class="dots">...</span></div></div>
+<div id="err" class="hidden"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

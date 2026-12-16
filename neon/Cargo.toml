@@ -1,0 +1,18 @@
+[package]
+name = "neon_overdrive"
+version = "0.1.0"
+edition = "2021"
+description = "NEON OVERDRIVE - a synthwave tower defense game, simulation core compiled to WebAssembly"
+
+# Standalone crate: keep it out of the parent package's build.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
