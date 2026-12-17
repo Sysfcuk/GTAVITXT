@@ -122,7 +122,7 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
             g.events.clear();
         }
         if g.wave % 10 == 0 && std::env::var("TRACE").is_ok() {
-            println!("   w{} lives {} earned {:.0} towers {} lvls {:?}", g.wave, g.lives, g.earned, g.towers.len(), g.towers.iter().map(|t| t.level).collect::<Vec<_>>());
+            println!("   w{} lives {} earned {:.0} syn {:?} towers {} lvls {:?}", g.wave, g.lives, g.earned, g.syn, g.towers.len(), g.towers.iter().map(|t| t.level).collect::<Vec<_>>());
         }
         if t >= 600.0 {
             let v: Vec<_> = g.enemies.iter().filter(|e| e.alive).map(|e| (e.kind, e.dist as i32, e.hp as i32, e.stun_t as i32)).take(8).collect();
@@ -178,4 +178,36 @@ fn waves_are_deterministic() {
     for w in 1..60 {
         assert_eq!(neon_overdrive::waves::gen_wave(w, 2, 1).len(), neon_overdrive::waves::gen_wave(w, 2, 1).len());
     }
+}
+
+/// A saved run restores to the same towers, economy and wave.
+#[test]
+fn snapshot_round_trip() {
+    let mut g = Game::new(1, 42, Perks::default());
+    g.credits = 20000.0;
+    let a = g.build(RAIL, 2, 0);
+    let b = g.build(CRYO, 2, 2);
+    assert!(a >= 0 && b >= 0);
+    for _ in 0..4 {
+        g.upgrade(a as usize, 2);
+    }
+    g.upgrade(b as usize, 0);
+    g.towers[0].kills = 77;
+    g.wave = 12;
+    g.lives = 13;
+    let snap = g.snapshot();
+    let mut h = Game::new(1, 999, Perks::default());
+    assert!(h.restore(&snap));
+    assert_eq!(h.wave, 12);
+    assert_eq!(h.lives, 13);
+    assert_eq!(h.credits, g.credits);
+    assert_eq!(h.towers.len(), 2);
+    assert_eq!(h.towers[0].level, g.towers[0].level);
+    assert_eq!(h.towers[0].branch, 2);
+    assert_eq!(h.towers[0].kills, 77);
+    assert_eq!(h.rng.0, g.rng.0);
+    assert_eq!(h.cell(2, 0), 3);
+    // wrong map is refused
+    let mut m = Game::new(0, 1, Perks::default());
+    assert!(!m.restore(&snap));
 }

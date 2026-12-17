@@ -342,7 +342,7 @@ void main(){
     }
     if (uHover.z > 0.0 && cell == uHover.xy) {
       float b = smoothstep(0.43, 0.48, edge) * smoothstep(0.52, 0.48, edge);
-      em += vec3(0.8,0.6,1.0) * b * 1.2;
+      em += vec3(0.8,0.6,1.0) * (b * 1.2 + max(uHover.z - 1.0, 0.0) * 0.18) * min(uHover.z, 3.0);
     }
   } else {
     // street: city block grid fading away

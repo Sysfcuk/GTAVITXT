@@ -28,6 +28,8 @@ struct Bufs {
     info: Vec<f32>,
     path: Vec<f32>,
     grid: Vec<f32>,
+    snap: Vec<f32>,
+    wave_info: Vec<f32>,
 }
 
 struct World {
@@ -39,6 +41,7 @@ struct World {
 }
 
 static mut WORLD: Option<World> = None;
+static mut MODS: (f32, f32) = (1.0, 1.0);
 static mut PERKS: Perks = Perks { credits: 0.0, lives: 0, interest: 0.0, od_charge: 1.0, cost_mult: 1.0, orbital_cd: 1.0, hp: 1.0 };
 
 #[allow(static_mut_refs)]
@@ -58,6 +61,8 @@ fn w() -> &'static mut World {
                     info: vec![0.0; INFO_F],
                     path: Vec::new(),
                     grid: vec![0.0; (W * H * 2) as usize],
+                    snap: Vec::new(),
+                    wave_info: vec![0.0; 16],
                 },
                 acc: 0.0,
                 speed: 1.0,
@@ -88,6 +93,9 @@ pub extern "C" fn init(map: u32, seed: u32) {
     let wd = w();
     wd.perks = unsafe { PERKS };
     wd.game = Game::new(map as usize, seed, wd.perks);
+    let (ms, mr) = unsafe { MODS };
+    wd.game.mod_speed = ms;
+    wd.game.mod_reward = mr;
     wd.acc = 0.0;
     wd.speed = 1.0;
     wd.bufs.events.clear();
@@ -437,6 +445,9 @@ pub extern "C" fn render() {
     h[23] = g.spawns.len() as f32;
     h[24] = g.leaked as f32;
     h[25] = g.parts.len() as f32;
+    h[28] = g.syn[0] as f32;
+    h[29] = g.syn[1] as f32;
+    h[30] = g.syn[2] as f32;
     // boss hp fraction (first boss alive)
     h[26] = 0.0;
     h[27] = -1.0;
@@ -487,4 +498,64 @@ pub extern "C" fn set_wave(n: u32) {
     if !g.wave_active() {
         g.wave = n;
     }
+}
+
+/// Challenge modifiers for the next `init`: enemy speed and kill reward multipliers.
+#[no_mangle]
+pub extern "C" fn set_mods(speed: f32, reward: f32) {
+    unsafe {
+        MODS = (speed.clamp(0.25, 4.0), reward.clamp(0.0, 10.0));
+    }
+}
+
+/// Enemy counts of wave `wv` by kind (0..ENEMY_KINDS), then [11] boss kind or -1, [12] total.
+#[no_mangle]
+pub extern "C" fn wave_preview(wv: u32) -> *const f32 {
+    let wd = w();
+    let g = &wd.game;
+    let b = &mut wd.bufs.wave_info;
+    b.fill(0.0);
+    b[11] = -1.0;
+    let list = waves::gen_wave(wv.max(1), g.paths.len() as u32, g.map as u32);
+    for (_, k, _) in &list {
+        b[*k as usize] += 1.0;
+        if is_boss(*k) {
+            b[11] = *k as f32;
+        }
+    }
+    b[12] = list.len() as f32;
+    b.as_ptr()
+}
+
+/// Snapshot the run between waves. Returns its length (0 while a wave is live).
+#[no_mangle]
+pub extern "C" fn snapshot() -> u32 {
+    let wd = w();
+    if wd.game.wave_active() || wd.game.state == ST_OVER {
+        return 0;
+    }
+    wd.bufs.snap = wd.game.snapshot();
+    wd.bufs.snap.len() as u32
+}
+
+#[no_mangle]
+pub extern "C" fn snap_ptr() -> *const f32 {
+    w().bufs.snap.as_ptr()
+}
+
+/// Reserve `len` floats for JS to write a snapshot into; returns the pointer.
+#[no_mangle]
+pub extern "C" fn restore_buf(len: u32) -> *mut f32 {
+    let b = &mut w().bufs.snap;
+    b.clear();
+    b.resize(len as usize, 0.0);
+    b.as_mut_ptr()
+}
+
+/// Apply the snapshot written into `restore_buf` to the game made by `init`.
+#[no_mangle]
+pub extern "C" fn restore() -> i32 {
+    let wd = w();
+    let s = wd.bufs.snap.clone();
+    wd.game.restore(&s) as i32
 }

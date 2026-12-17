@@ -35,9 +35,11 @@
 
 <div id="announce"></div>
 <div id="toasts"></div>
+<div id="coach" class="hidden"><p></p><small>SKIP TUTORIAL</small></div>
 
 <!-- bottom controls -->
 <div id="controls" class="hidden">
+  <div id="intel"></div>
   <div class="abilities">
     <button id="b-orbital" class="ability" aria-label="Orbital strike"><svg viewBox="0 0 40 40"><circle class="ring-bg" cx="20" cy="20" r="17"/><circle class="ring-fg" id="orb-ring" cx="20" cy="20" r="17"/></svg><span>⌖</span><small>ORBITAL</small></button>
     <button id="b-next" class="next">▶ <span id="next-label">START WAVE 1</span></button>
@@ -54,6 +56,7 @@
   </div>
   <div id="s-stats"></div>
   <div id="s-ups"></div>
+  <div id="s-hint"></div>
   <div class="sheet-foot">
     <button id="s-target" class="chip wide">TARGET: FIRST</button>
     <button id="s-sell" class="chip wide danger">SELL ¢0</button>
@@ -68,8 +71,10 @@
     <div class="logo-sub">// HOLD THE LINE · 2087</div>
   </div>
   <div class="menu">
+    <button id="m-continue" class="big cont hidden">CONTINUE</button>
     <button id="m-play" class="big">PLAY</button>
     <button id="m-perks">UPGRADES <span id="m-shards" class="shards"></span></button>
+    <button id="m-achv">ACHIEVEMENTS <span id="m-achv-n" class="shards"></span></button>
     <button id="m-settings">SETTINGS</button>
     <button id="m-install" class="install hidden">⬇ INSTALL APP</button>
   </div>
@@ -96,6 +101,9 @@
   <label>GRAPHICS <select id="set-quality"><option value="auto">AUTO</option><option value="ultra">ULTRA</option><option value="high">HIGH</option><option value="low">BATTERY SAVER</option></select></label>
   <label>SCREEN SHAKE <input id="set-shake" type="checkbox"></label>
   <label>AUTO-START WAVES <input id="set-auto" type="checkbox"></label>
+  <label>REDUCE FLASHING &amp; MOTION <input id="set-calm" type="checkbox"></label>
+  <label>HAPTICS <input id="set-haptics" type="checkbox"></label>
+  <button id="set-tutorial">REPLAY TUTORIAL</button>
   <button id="set-install" class="install hidden">⬇ INSTALL APP</button>
   <button class="back">◂ BACK</button>
 </div>
@@ -106,18 +114,26 @@
     <button id="p-resume" class="big">RESUME</button>
     <button id="p-restart">RESTART SECTOR</button>
     <button id="p-settings">SETTINGS</button>
-    <button id="p-quit">QUIT TO MENU</button>
+    <button id="p-quit">SAVE &amp; QUIT</button>
   </div>
 </div>
 
 <div id="over" class="screen hidden">
   <h2 id="o-title">CORE BREACHED</h2>
   <div id="o-stats"></div>
+  <div id="o-report"></div>
   <div class="menu">
     <button id="o-continue" class="big hidden">ENDLESS MODE ▸</button>
     <button id="o-retry" class="big">RETRY</button>
     <button id="o-menu">MENU</button>
   </div>
+</div>
+
+<div id="achv" class="screen hidden">
+  <h2>ACHIEVEMENTS</h2>
+  <div class="shard-total" id="achv-sum"></div>
+  <div id="achv-list"></div>
+  <button class="back">◂ BACK</button>
 </div>
 
 <div id="ios" class="screen hidden">

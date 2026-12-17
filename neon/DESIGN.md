@@ -109,6 +109,21 @@ with the battle's intensity (enemies alive, how close they are to the core,
 bosses); boss waves switch to a darker chord progression; pausing muffles the
 mix through a low-pass. Every sound effect is pitched to the current chord.
 
+## Round two: ten improvements
+
+1. **Resume runs.** Mobile browsers kill background tabs, so the run is snapshotted (towers, economy, RNG) after every cleared wave, on pause-to-menu and when the app is hidden. CONTINUE on the title screen restores it (`snapshot`/`restore` in Rust, round-trip tested).
+2. **Next-wave intel.** A strip above the controls lists what the next wave holds (counts by enemy type, bosses, new enemies, rushes), read straight from the deterministic wave generator.
+3. **Elemental synergies.** SHATTER (Rail/Mortar vs chilled, ×2 vs frozen), SUPERCONDUCT (Tesla vs chilled) and OVERLOAD (Pulse vs stunned) reward mixing tower types. Each shows a floating word in the world, a chord-tuned sting, and a one-time discovery banner. The tower sheet says what each tower combos with.
+4. **Boss-kill cinematic.** Slow motion, a camera punch-in on the wreck, DESTROYED! in the world and a dedicated sting.
+5. **Coached first run.** Step-by-step bubbles with a pulsing target tile and glowing buttons: pick a tile, build, start, upgrade. Skippable, replayable from settings.
+6. **Upgrade previews.** Every upgrade button shows the stat changes it buys (DMG 551→1165), including overclock levels.
+7. **Achievements.** Twenty goals (combo, perfect waves, overclock, synergy counts, Nightmare, daily streaks) that pay data shards.
+8. **Daily run.** One sector, seed and two modifiers per UTC day (e.g. ACID RAIN + CORPORATE SPONSOR, or LIMITED ARSENAL with three tower types), shards ×1.5 and a streak counter.
+9. **After-action report.** Damage share by tower type and the MVP tower on the game-over screen.
+10. **Comfort settings.** Reduce flashing & motion (caps flashes, chromatic aberration, shake and the cinematic zoom) and a haptics toggle.
+
+Balance fixes found on the way: Amp knockback now has diminishing returns per enemy (a wall of Amps could pin a wave at the spawn forever), boss shields regenerate at 1.5%/s instead of 5%/s, and chill lingers 1.2s after leaving a Cryo field.
+
 ## Tech
 
 * `src/` Rust simulation compiled to `wasm32-unknown-unknown` with no

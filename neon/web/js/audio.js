@@ -603,6 +603,20 @@ export class Audio {
     this.pluck(93, t + 0.06, 0.05, 'sine', 0.5, true);
   }
 
+  synergy(type) {
+    if (!this.ok('syn' + type, 0.12)) return;
+    const t = this.ctx.currentTime;
+    const base = [this.chordNote(6, 0), this.chordNote(5, 2), this.chordNote(6, 1)][type] || 84;
+    this.pluck(base, t, 0.045, type === 1 ? 'sawtooth' : 'triangle', 0.35, true);
+    this.pluck(base + 7, t + 0.035, 0.03, 'sine', 0.35, true);
+  }
+
+  achievement() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [72, 76, 79, 84, 88].forEach((m, i) => this.pluck(m, t + i * 0.07, 0.07, 'square', 0.45, true));
+  }
+
   gameOver() {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;

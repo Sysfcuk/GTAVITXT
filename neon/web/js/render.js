@@ -84,6 +84,8 @@ export class Renderer {
     this.danger = 0;
     this.od = 0;
     this.desat = 0;
+    this.focus = { x: 4.5, z: 7, amt: 0 }; // cinematic punch-in target
+    this.calm = false; // reduced flashing & motion
     this.enemyHeading = new Map();
     this.programs();
     this.buffers();
@@ -209,11 +211,11 @@ export class Renderer {
   glyphTexture() {
     const gl = this.gl;
     const c = document.createElement('canvas');
-    c.width = 2048; c.height = 64;
+    c.width = 2048; c.height = 128;
     const x = c.getContext('2d');
     x.fillStyle = '#fff'; x.font = 'italic 900 54px "Avenir Next", "Segoe UI", system-ui, sans-serif';
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    GLYPHS.split('').forEach((ch, i) => x.fillText(ch, i * 64 + 32, 34));
+    GLYPHS.split('').forEach((ch, i) => x.fillText(ch, (i % 32) * 64 + 32, Math.floor(i / 32) * 64 + 34));
     this.glyphTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.glyphTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -223,7 +225,7 @@ export class Renderer {
 
   addNumber(x, z, value, style) {
     if (this.numbers.length > 50) this.numbers.shift();
-    const cols = { 1: [2.2, 0.5, 1.4], 2: [2.0, 1.2, 2.4], 3: [2.4, 1.1, 0.3], 5: [2.4, 1.9, 0.5], 9: [2.6, 2.1, 0.6] };
+    const cols = { 1: [2.2, 0.5, 1.4], 2: [2.0, 1.2, 2.4], 3: [2.4, 1.1, 0.3], 5: [2.4, 1.9, 0.5], 9: [2.6, 2.1, 0.6], 20: [1.4, 2.6, 2.8], 21: [1.8, 1.4, 3.0], 22: [0.6, 2.6, 2.8], 23: [3.0, 2.2, 0.6] };
     const text = typeof value === 'string' ? value : fmtNum(value);
     const big = typeof value === 'number' ? Math.min(1, Math.log10(Math.max(value, 10)) / 6) : 1;
     this.numbers.push({ x: x + (Math.random() - 0.5) * 0.3, y: 0.9, z, text, col: cols[style] || [2, 2, 2], t: 0, life: 0.9 + big * 0.5, size: 0.28 + big * 0.3 });
@@ -456,8 +458,11 @@ export class Renderer {
     const sway = 0.25;
     const sh = this.shake;
     const jx = (Math.random() - 0.5) * sh * 0.35, jy = (Math.random() - 0.5) * sh * 0.35;
-    const eye = [c.tgt[0] + Math.sin(t * 0.13) * sway + jx, c.tgt[1] + Math.sin(c.pitch) * c.dist + jy, c.tgt[2] + Math.cos(c.pitch) * c.dist];
-    const tg = [c.tgt[0] + jx * 0.5, c.tgt[1] + jy * 0.5, c.tgt[2]];
+    const f = this.focus, fa = this.calm ? 0 : f.amt * f.amt * (3 - 2 * f.amt);
+    const cx = c.tgt[0] + (f.x - c.tgt[0]) * fa * 0.7, cz = c.tgt[2] + (f.z - c.tgt[2]) * fa * 0.7;
+    const dist = c.dist * (1 - 0.38 * fa);
+    const eye = [cx + Math.sin(t * 0.13) * sway + jx, c.tgt[1] + Math.sin(c.pitch) * dist + jy, cz + Math.cos(c.pitch) * dist];
+    const tg = [cx + jx * 0.5, c.tgt[1] + jy * 0.5, cz];
     const M = this.camMatrices(eye, tg, c.fov, c.aspect, c.shift);
     this.eye = eye; this.V = M.V; this.VP = M.VP; this.invVP = m4.inv(M.VP);
     const V = M.V;
@@ -490,7 +495,7 @@ export class Renderer {
   addShock(x, z, strength, shake = true) {
     this.shocks.push({ x, z, t: 0, s: strength });
     if (this.shocks.length > 8) this.shocks.shift();
-    if (shake) this.shake = Math.min(1.6, this.shake + strength * 0.5);
+    if (shake && !this.calm) this.shake = Math.min(1.6, this.shake + strength * 0.5);
   }
   addLight(x, y, z, c, intensity, radius, life) {
     this.tLights.push({ x, y, z, c, i: intensity, r: radius, life, max: life });
@@ -1066,14 +1071,14 @@ export class Renderer {
     gl.uniform4fv(cp.u.uShock, sh);
     gl.uniform1i(cp.u.uShockN, n);
     gl.uniform1f(cp.u.uTime, this.time);
-    gl.uniform1f(cp.u.uCA, 0.6 + this.shake * 5 + this.od * 2);
+    gl.uniform1f(cp.u.uCA, this.calm ? 0.4 : 0.6 + this.shake * 5 + this.od * 2);
     gl.uniform1f(cp.u.uExposure, 1.0 + this.beat * 0.08);
     gl.uniform1f(cp.u.uDanger, this.danger);
     gl.uniform1f(cp.u.uOD, this.od);
     gl.uniform1f(cp.u.uBloomI, 0.7);
     gl.uniform1f(cp.u.uStreakI, 0.55);
     gl.uniform2f(cp.u.uRes, this.w, this.h);
-    gl.uniform1f(cp.u.uFlash, this.flash);
+    gl.uniform1f(cp.u.uFlash, this.calm ? Math.min(this.flash, 0.12) : this.flash);
     gl.uniform1f(cp.u.uDesat, this.desat);
     this.flash = Math.max(0, this.flash - dt * 3);
     fs(null);
@@ -1081,7 +1086,7 @@ export class Renderer {
   }
 }
 
-const GLYPHS = '0123456789.KMB+¢×!-';
+const GLYPHS = '0123456789.KMB+¢×!-ACDEFGHIJLNOPQRSTUVWXYZ';
 function fmtNum(v) {
   if (v >= 1e9) return (v / 1e9).toFixed(v >= 1e10 ? 0 : 1) + 'B';
   if (v >= 1e6) return (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M';
@@ -1100,7 +1105,7 @@ void main(){
   vec2 q = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
   float s = iA.w;
   vec3 p = iA.xyz + uRight * (iB.y + q.x) * s * 0.62 + uUp * (q.y - 0.5) * s + uRight * (q.y - 0.5) * s * 0.12;
-  vUv = vec2((iB.x + 0.08 + q.x * 0.84) / 32.0, 1.0 - q.y);
+  vUv = vec2((mod(iB.x, 32.0) + 0.08 + q.x * 0.84) / 32.0, (floor(iB.x / 32.0) + 1.0 - q.y) / 2.0);
   vC = vec4(iB.z, iB.w, iC.x, iC.y);
   gl_Position = uVP * vec4(p, 1.0);
 }`;

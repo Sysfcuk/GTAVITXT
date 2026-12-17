@@ -74,3 +74,55 @@ export const PERKS = [
 ];
 
 export const TARGETS = ['FIRST', 'LAST', 'STRONG', 'CLOSE'];
+
+export const ENEMY_CSS = ['#ff3d8b', '#ff9a3d', '#ff4040', '#ff5ad0', '#4fa8ff', '#ffd23d', '#b58cff', '#5dff8a', '#ff2050', '#ff6a20', '#ff20c0'];
+
+// Elemental synergies (numbers live in game.rs `hurt`).
+export const SYNERGIES = [
+  { name: 'SHATTER', css: '#8cfff2', desc: 'Rail and Mortar hits on chilled enemies deal +50%, ×2 on frozen ones.', pair: [1, 3, 4] },
+  { name: 'SUPERCONDUCT', css: '#9a6bff', desc: 'Tesla arcs deal +50% to chilled enemies.', pair: [2, 4] },
+  { name: 'OVERLOAD', css: '#29e8ff', desc: 'Pulse bolts deal +40% to stunned enemies.', pair: [0, 2, 5] },
+];
+export const SYNERGY_HINT = [
+  'Combo: +40% vs stunned enemies (Tesla EMP, Amp drops).',
+  'Combo: +50% vs chilled, ×2 vs frozen (Cryo).',
+  'Combo: +50% vs chilled enemies (Cryo).',
+  'Combo: +50% vs chilled, ×2 vs frozen (Cryo).',
+  'Chills enemies: Rail, Mortar and Tesla hit them harder.',
+  'Drops stun enemies: Pulse bolts hit them harder.',
+];
+
+// Achievements: `test(s)` gets a run snapshot, see checkAchievements in main.js.
+export const ACHIEVEMENTS = [
+  { id: 'wave10', name: 'STREET LEVEL', desc: 'Clear wave 10.', shards: 5, test: (s) => s.cleared >= 10 },
+  { id: 'wave20', name: 'NIGHT SHIFT', desc: 'Clear wave 20.', shards: 10, test: (s) => s.cleared >= 20 },
+  { id: 'secure', name: 'SECTOR SECURED', desc: 'Clear wave 40.', shards: 25, test: (s) => s.cleared >= 40 },
+  { id: 'endless50', name: 'AFTERHOURS', desc: 'Clear wave 50 in endless mode.', shards: 40, test: (s) => s.cleared >= 50 },
+  { id: 'perfect20', name: 'NOT A SCRATCH', desc: 'Clear wave 20 without losing core integrity.', shards: 20, test: (s) => s.cleared >= 20 && s.leaked === 0 },
+  { id: 'combo100', name: 'OVERLOADED', desc: 'Reach a ×100 combo.', shards: 8, test: (s) => s.combo >= 100 },
+  { id: 'combo1000', name: 'SINGULARITY', desc: 'Reach a ×1000 combo.', shards: 30, test: (s) => s.combo >= 1000 },
+  { id: 'ultimate', name: 'HEADLINER', desc: 'Upgrade a tower to its ultimate.', shards: 8, test: (s) => s.maxLevel >= 6 },
+  { id: 'oc5', name: 'REDLINE', desc: 'Overclock a tower to +5.', shards: 15, test: (s) => s.maxOc >= 5 },
+  { id: 'full', name: 'FULL BAND', desc: 'Field all six tower types at once.', shards: 8, test: (s) => s.kinds >= 6 },
+  { id: 'vet', name: 'VETERAN', desc: 'Earn a tower three stars.', shards: 10, test: (s) => s.stars >= 3 },
+  { id: 'boss', name: 'GIANT KILLER', desc: 'Destroy a boss.', shards: 6, test: (s) => s.bosses >= 1 },
+  { id: 'overlord', name: 'KINGSLAYER', desc: 'Destroy the Overlord.', shards: 25, test: (s) => s.overlord },
+  { id: 'synergy', name: 'CHEMISTRY', desc: 'Trigger all three elemental synergies in one run.', shards: 10, test: (s) => s.syn[0] > 0 && s.syn[1] > 0 && s.syn[2] > 0 },
+  { id: 'shatter', name: 'GLASSWORKS', desc: '2,000 synergy hits in one run.', shards: 15, test: (s) => s.syn[0] + s.syn[1] + s.syn[2] >= 2000 },
+  { id: 'rich', name: 'CORPORATE', desc: 'Hold ¢20,000 at once.', shards: 10, test: (s) => s.credits >= 20000 },
+  { id: 'hard20', name: 'HARDWIRED', desc: 'Clear wave 20 on HARD or NIGHTMARE.', shards: 20, test: (s) => s.diff >= 1 && s.cleared >= 20 },
+  { id: 'night40', name: 'NIGHTMARE FUEL', desc: 'Clear wave 40 on NIGHTMARE.', shards: 60, test: (s) => s.diff >= 2 && s.cleared >= 40 },
+  { id: 'daily', name: 'DAILY GRIND', desc: 'Clear wave 15 in a daily run.', shards: 10, test: (s) => s.daily && s.cleared >= 15 },
+  { id: 'streak', name: 'CREATURE OF HABIT', desc: 'Play the daily run 5 days in a row.', shards: 25, test: (s) => s.streak >= 5 },
+];
+
+// Daily run modifiers. hp/speed/reward multiply, credits/lives/interest add, cost multiplies.
+export const DAILY_MODS = [
+  { id: 'fast', name: 'OVERCLOCKED STREETS', desc: 'Enemies move 25% faster. Kills pay +20%.', speed: 1.25, reward: 1.2 },
+  { id: 'heavy', name: 'HEAVY METAL', desc: 'Enemies have +50% HP. Kills pay +30%.', hp: 1.5, reward: 1.3 },
+  { id: 'austerity', name: 'AUSTERITY', desc: 'No interest. Start with +¢400.', interest: -0.03, credits: 400 },
+  { id: 'glass', name: 'GLASS CORE', desc: 'Only 5 core integrity. Enemies have 20% less HP.', lives: -15, hp: 0.8 },
+  { id: 'arsenal', name: 'LIMITED ARSENAL', desc: 'Only three tower types are available.', towers: 3 },
+  { id: 'sponsor', name: 'CORPORATE SPONSOR', desc: 'Start with +¢1000. Everything costs 15% more.', credits: 1000, cost: 1.15 },
+  { id: 'acid', name: 'ACID RAIN', desc: 'Enemies are 15% slower but have +35% HP.', speed: 0.85, hp: 1.35 },
+];

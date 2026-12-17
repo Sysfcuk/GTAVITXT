@@ -2,7 +2,7 @@
 
 import { Renderer, TOWER_COLOR } from './render.js';
 import { Audio } from './audio.js';
-import { TOWERS, ENEMY_NAMES, ENEMY_INTRO, COMBO_NAMES, SECTORS, PERKS, TARGETS } from './data.js';
+import { TOWERS, ENEMY_NAMES, ENEMY_INTRO, COMBO_NAMES, SECTORS, PERKS, TARGETS, ENEMY_CSS, SYNERGIES, SYNERGY_HINT, ACHIEVEMENTS, DAILY_MODS } from './data.js';
 
 const $ = (id) => document.getElementById(id);
 const VERSION = '1';
@@ -13,8 +13,10 @@ const save = (() => {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { s = {}; }
   s.shards ??= 0; s.perks ??= {}; s.best ??= {}; s.settings ??= {};
-  s.settings = { music: 0.8, sfx: 0.9, quality: 'auto', shake: true, auto: false, ...s.settings };
+  s.settings = { music: 0.8, sfx: 0.9, quality: 'auto', shake: true, auto: false, calm: false, haptics: true, ...s.settings };
   s.runs ??= 0; s.tutorial ??= false;
+  s.ach ??= {}; s.synSeen ??= [false, false, false]; s.run ??= null;
+  s.daily = { day: -1, best: 0, streak: 0, played: -1, ...(s.daily || {}) };
   return s;
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } };
@@ -124,20 +126,65 @@ const DIFFS = [
   { name: 'HARD', hp: 1.6, shards: 1.5 },
   { name: 'NIGHTMARE', hp: 2.6, shards: 2.5 },
 ];
-function startGame(map) {
+function dayNumber() { return Math.floor(Date.now() / 864e5); }
+
+// The daily run: same sector, seed and two modifiers for everyone on a given UTC day.
+function dailyConfig(day) {
+  let r = ((day * 2654435761) >>> 0) || 1;
+  const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
+  const map = day % SECTORS.length;
+  const pool = DAILY_MODS.map((_, i) => i);
+  const mods = [];
+  while (mods.length < 2) mods.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
+  let towers = null;
+  if (mods.some((i) => DAILY_MODS[i].towers)) {
+    const k = [0, 1, 2, 3, 4, 5];
+    towers = [];
+    while (towers.length < 3) towers.push(k.splice(Math.floor(rnd() * k.length), 1)[0]);
+    towers.sort();
+  }
+  return { day, map, mods, towers, seed: (day * 7919) % 1000000007 };
+}
+
+function startGame(map, opts = {}) {
+  const daily = opts.daily || null;
+  const resume = opts.resume || null;
   G.map = map;
-  G.diff = save.settings.diff || 0;
-  W.set_difficulty(DIFFS[G.diff].hp);
-  W.set_perks(perkValue('credits') * 60, perkValue('lives') * 4, perkValue('interest') * 0.01, 1 + perkValue('od') * 0.15, 1 - perkValue('cost') * 0.04, 1 - perkValue('orbital') * 0.12);
-  W.init(map, (Math.random() * 1e9) | 0);
+  G.daily = daily;
+  G.diff = daily ? 0 : resume ? resume.diff : save.settings.diff || 0;
+  let hp = DIFFS[G.diff].hp, speed = 1, reward = 1, credits = 0, lives = 0, interest = 0, cost = 1;
+  if (daily) {
+    for (const i of daily.mods) {
+      const m = DAILY_MODS[i];
+      hp *= m.hp || 1; speed *= m.speed || 1; reward *= m.reward || 1;
+      credits += m.credits || 0; lives += m.lives || 0; interest += m.interest || 0; cost *= m.cost || 1;
+    }
+    W.set_perks(credits, lives, interest, 1, cost, 1);
+  } else {
+    W.set_perks(perkValue('credits') * 60, perkValue('lives') * 4, perkValue('interest') * 0.01, 1 + perkValue('od') * 0.15, 1 - perkValue('cost') * 0.04, 1 - perkValue('orbital') * 0.12);
+  }
+  W.set_difficulty(hp);
+  W.set_mods(speed, reward);
+  W.init(map, daily ? daily.seed : (Math.random() * 1e9) | 0);
+  let resumed = false;
+  if (resume) {
+    const n = resume.snap.length;
+    const p = W.restore_buf(n);
+    new Float32Array(mem.buffer, p, n).set(resume.snap);
+    resumed = !!W.restore();
+  }
+  if (!resumed) { save.run = null; persist(); }
   W.set_quality(R.quality.maxParts);
   loadMap();
   G.mode = 'play';
   G.paused = false;
+  G.cine = 0;
   G.placeKind = -1; G.selCell = null; G.selTower = -1; G.orbitalArmed = false;
   G.speed = 1; W.set_speed(1); $('b-speed').textContent = '1×';
-  G.runStats = { bosses: 0, start: performance.now() };
+  G.runStats = { bosses: resumed ? resume.bosses || 0 : 0, overlord: false, start: performance.now() };
+  G.allowed = daily && daily.towers ? daily.towers : null;
   G.hud = {};
+  G.intelKey = '';
   showScreen(null);
   $('hud').classList.remove('hidden');
   $('controls').classList.remove('hidden');
@@ -146,12 +193,27 @@ function startGame(map) {
   A.menu = false; A.intensity = 0; A.boss = false;
   R.desat = 0;
   layoutSafe();
-  announce(SECTORS[map].name, 'SECTOR ' + (map + 1) + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), G.diff === 2 ? '#ff2050' : '#29e8ff');
-  if (!save.tutorial) {
-    setTimeout(() => toast('Tap an empty tile, then pick a tower'), 1800);
-    setTimeout(() => toast('Tap ▶ to send the first wave'), 4200);
-    save.tutorial = true; persist();
+  if (daily) {
+    announce('DAILY RUN', daily.mods.map((i) => DAILY_MODS[i].name).join(' · '), '#ffc23a');
+    setTimeout(() => daily.mods.forEach((i, k) => setTimeout(() => toast(DAILY_MODS[i].name + ': ' + DAILY_MODS[i].desc), k * 900)), 1500);
+  } else if (resumed) {
+    announce('RUN RESTORED', SECTORS[map].name + ' · WAVE ' + (f32(W.hud_ptr(), 32)[3] | 0), '#29e8ff');
+  } else {
+    announce(SECTORS[map].name, 'SECTOR ' + (map + 1) + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), G.diff === 2 ? '#ff2050' : '#29e8ff');
   }
+  G.coach = !save.tutorial && !resumed && !daily ? { step: 0, t: 0, cell: null } : null;
+  $('coach').classList.add('hidden');
+}
+
+// ---------------------------------------------------------------- run save / resume
+function saveRun() {
+  if (G.mode !== 'play' || !W) return false;
+  const len = W.snapshot();
+  if (!len) return false;
+  const hud = f32(W.hud_ptr(), 32);
+  save.run = { map: G.map, diff: G.diff, daily: G.daily, snap: Array.from(f32(W.snap_ptr(), len)), bosses: G.runStats.bosses, wave: hud[3] | 0, t: Date.now() };
+  persist();
+  return true;
 }
 
 function loadMap() {
@@ -173,6 +235,7 @@ function loadMap() {
 // attract mode behind the title screen: a pre-built defense fights endlessly
 function startDemo() {
   W.set_difficulty(1);
+  W.set_mods(1, 1);
   W.set_perks(0, 1000, 0, 1, 1, 1);
   W.init(0, 7);
   W.set_quality(R.quality.maxParts);
@@ -203,7 +266,7 @@ function frame(now) {
     const hud = f32(W.hud_ptr(), 32);
     if (hud[13] === 0) { W.add_credits(500); W.next_wave(); }
   } else if (G.mode === 'play' && !G.paused) {
-    W.step(dt);
+    W.step(G.cine > 0 ? dt * 0.28 : dt);
   } else if (G.mode === 'over') {
     W.step(dt * 0.3);
   }
@@ -239,7 +302,11 @@ function frame(now) {
     A.intensity = G.mode === 'title' ? 0 : 0;
     A.od = false;
   }
+  // boss-kill cinematic: slow motion and a camera punch-in
+  if (G.cine > 0) G.cine -= dt;
+  R.focus.amt += ((G.cine > 0.35 ? 1 : 0) - R.focus.amt) * Math.min(1, dt * 5);
   updateSelectionVisuals();
+  if (G.mode === 'play') coachUpdate(hud, dt);
   R.frame(dt, S);
   autoQuality(dt);
 }
@@ -260,6 +327,8 @@ function updateSelectionVisuals() {
     R.ghost = { kind: G.placeKind, x: at[0] + 0.5, z: at[1] + 0.5, valid, range };
   }
   if (G.hover && !G.selCell) R.hover = [G.hover[0], G.hover[1], 1, 0];
+  const cc = G.coach && (G.coach.step === 0 || G.coach.step === 4) && G.coach.cell;
+  if (cc && !G.selCell) R.hover = [cc[0], cc[1], 2.2 + Math.sin(performance.now() / 160) * 0.8, 0];
   if (G.orbitalArmed && G.hover) R.ghost = null;
 }
 
@@ -271,6 +340,7 @@ function handleEvents(ev, quiet) {
       case 1: if (!quiet || Math.random() < 0.3) A.shoot(a, d, e); break;
       case 3: if (!quiet) { A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); } break;
       case 26: R.addNumber(a, b, c, d); break;
+      case 27: onSynergy(a, b, c, quiet); break;
       case 4: A.explode(c, d === 2); R.addLight(a, 0.6, b, d === 1 ? [1, 0.2, 0.6] : [1, 0.5, 0.15], 2 + c * 2, 1.5 + c, 0.35); break;
       case 5: if (!quiet) onLeak(a, b); break;
       case 6: if (!quiet) onWave(a, b); break;
@@ -291,10 +361,36 @@ function handleEvents(ev, quiet) {
       case 22: A.execute(); break;
       case 23: A.blackout(); R.addLight(a, 1.5, b, [0.5, 0.6, 1.5], 6, 4, 0.5); break;
       case 24: if (!quiet) { A.levelUp(); toast(`${TOWERS[towerKindAt(a)]?.short || 'TOWER'} promoted ${'★'.repeat(b)}`); } break;
-      case 25: if (!quiet) { G.runStats.bosses++; announce('BOSS DESTROYED', ENEMY_NAMES[c], '#ffc23a'); R.flash = 0.6; vibrate([50, 30, 80]); } break;
+      case 25: if (!quiet) onBossDown(a, b, c); break;
       default:
     }
   }
+}
+
+function onSynergy(x, z, type, quiet) {
+  const sy = SYNERGIES[type];
+  if (!sy) return;
+  R.addNumber(x, z, sy.name + '!', 20 + type);
+  if (quiet) return;
+  A.synergy(type);
+  if (!save.synSeen[type]) {
+    save.synSeen[type] = true;
+    persist();
+    announce('SYNERGY: ' + sy.name, 'ELEMENTAL COMBO DISCOVERED', sy.css);
+    setTimeout(() => toast(sy.desc), 700);
+  }
+}
+
+function onBossDown(x, z, kind) {
+  G.runStats.bosses++;
+  if (kind === 10) G.runStats.overlord = true;
+  announce('BOSS DESTROYED', ENEMY_NAMES[kind], '#ffc23a');
+  A.bossDown();
+  R.flash = 0.6;
+  vibrate([50, 30, 80]);
+  G.cine = 1.7;
+  R.focus.x = x; R.focus.z = z;
+  R.addNumber(x, z, 'DESTROYED!', 23);
 }
 
 function towerKindAt(i) {
@@ -340,6 +436,7 @@ function onClear(w, bonus, interest, income) {
   if (income > 0) s += `  +¢${income} hype`;
   toast(s);
   if (save.settings.auto && G.mode === 'play') G.autoT = 3;
+  setTimeout(() => saveRun(), 0);
 }
 
 function onCombo(n) {
@@ -354,12 +451,25 @@ function onGameOver(victory) {
   const wave = hud[3];
   const prevBest = save.best[G.map] || 0;
   const reached = victory ? wave : Math.max(0, wave - 1);
-  const shards = Math.floor((reached * (1 + G.map * 0.25) + G.runStats.bosses * 5 + (victory ? 40 : 0)) * DIFFS[G.diff].shards);
+  let shards = Math.floor((reached * (1 + G.map * 0.25) + G.runStats.bosses * 5 + (victory ? 40 : 0)) * DIFFS[G.diff].shards);
+  let dailyLine = '';
+  if (G.daily) {
+    shards = Math.floor(shards * 1.5);
+    const d = save.daily;
+    const newDailyBest = d.day !== G.daily.day || reached > d.best;
+    if (d.day !== G.daily.day) d.best = 0;
+    d.day = G.daily.day;
+    d.best = Math.max(d.best, reached);
+    dailyLine = `<div class="st"><small>DAILY BEST</small><b>${d.best}${newDailyBest ? ' ★' : ''}</b></div>`;
+  }
   save.shards += shards;
   save.runs++;
-  const newBest = reached > prevBest;
+  const newBest = !G.daily && reached > prevBest;
   if (newBest) save.best[G.map] = reached;
+  if (!victory) save.run = null;
   persist();
+  checkAchievements(true);
+  const report = runReport();
   if (victory) {
     A.victory();
     announce('SECTOR SECURED', 'WAVE 40 CLEARED', '#ffc23a');
@@ -377,11 +487,74 @@ function onGameOver(victory) {
       <div class="st"><small>BEST COMBO</small><b>×${hud[16] | 0}</b></div>
       <div class="st"><small>CREDITS EARNED</small><b>¢${fmt(hud[21])}</b></div>
       <div class="st"><small>BOSSES</small><b>${G.runStats.bosses}</b></div>
+      <div class="st"><small>SYNERGY HITS</small><b>${fmt(hud[28] + hud[29] + hud[30])}</b></div>
+      ${dailyLine}
       <div class="st"><small>DATA SHARDS</small><b style="color:#29e8ff">+◆${shards}</b></div>`;
+    $('o-report').innerHTML = report;
     $('o-continue').classList.toggle('hidden', !victory);
     showScreen('over');
     if (victory) G.paused = true;
   }, victory ? 1600 : 2200);
+}
+
+// After-action report: damage share by tower type and the MVP tower.
+function runReport() {
+  const n = f32(W.hud_ptr(), 32)[22] | 0;
+  const byKind = [0, 0, 0, 0, 0, 0];
+  let mvp = null;
+  for (let i = 0; i < n; i++) {
+    const info = Float32Array.from(f32(W.tower_info(i), 40));
+    const k = info[18];
+    byKind[k] += info[25];
+    if (!mvp || info[25] > mvp.dealt) mvp = { kind: k, level: info[19], branch: info[20], kills: info[24], dealt: info[25], oc: info[32], stars: info[29] };
+  }
+  const total = byKind.reduce((a, b) => a + b, 0);
+  if (!total) return '';
+  const rows = byKind.map((v, k) => [v, k]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]).map(([v, k]) => {
+    const pct = (v / total) * 100;
+    return `<div class="rrow"><span style="color:${TOWERS[k].css}">${TOWERS[k].short}</span><div class="rbar"><i style="width:${pct.toFixed(1)}%;background:${TOWERS[k].css}"></i></div><b>${pct.toFixed(0)}%</b></div>`;
+  }).join('');
+  let mvpHtml = '';
+  if (mvp) {
+    const T = TOWERS[mvp.kind];
+    const nm = mvp.branch ? (mvp.branch === 1 ? T.A : T.B).lv[Math.max(0, mvp.level - 4)][0] : T.name;
+    mvpHtml = `<div class="mvp" style="--c:${T.css}"><small>MVP</small><b>${nm}${mvp.oc ? ' +' + mvp.oc : ''} ${'★'.repeat(mvp.stars)}</b><span>${fmt(mvp.kills)} kills · ${fmt(mvp.dealt)} damage</span></div>`;
+  }
+  return `<div class="rtitle">DAMAGE REPORT</div>${rows}${mvpHtml}`;
+}
+
+// ---------------------------------------------------------------- achievements
+function runState() {
+  const h = f32(W.hud_ptr(), 32);
+  const n = h[22] | 0;
+  const kinds = new Set();
+  let maxLevel = 0, maxOc = 0, stars = 0;
+  for (let i = 0; i < n; i++) {
+    const info = f32(W.tower_info(i), 40);
+    kinds.add(info[18]);
+    maxLevel = Math.max(maxLevel, info[19]);
+    maxOc = Math.max(maxOc, info[32]);
+    stars = Math.max(stars, info[29]);
+  }
+  const active = h[13] > 0;
+  const cleared = Math.max(0, (h[3] | 0) - (active ? 1 : 0));
+  return {
+    cleared, leaked: h[24] | 0, combo: h[16] | 0, maxLevel, maxOc, kinds: kinds.size, stars,
+    bosses: G.runStats.bosses, overlord: G.runStats.overlord, syn: [h[28], h[29], h[30]], credits: h[0],
+    diff: G.diff, daily: !!G.daily, streak: save.daily.streak,
+  };
+}
+function checkAchievements(final) {
+  if (!W || (G.mode !== 'play' && !final)) return;
+  const st = runState();
+  for (const a of ACHIEVEMENTS) {
+    if (save.ach[a.id] || !a.test(st)) continue;
+    save.ach[a.id] = Date.now();
+    save.shards += a.shards;
+    persist();
+    A.achievement();
+    toast(`🏆 ${a.name}  +◆${a.shards}`);
+  }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -446,13 +619,94 @@ function updateHud(h, dt) {
   for (let k = 0; k < 6; k++) {
     const el = towerButtons[k];
     if (!el) continue;
-    const poor = credits < W.build_cost(k);
+    const poor = credits < W.build_cost(k) || (G.allowed && !G.allowed.includes(k));
     if (el._poor !== poor) { el._poor = poor; el.classList.toggle('poor', poor); }
   }
+  G.achT = (G.achT || 0) - dt;
+  if (G.achT <= 0) { G.achT = 0.5; checkAchievements(false); }
+  updateIntel(h);
   if (G.selTower >= 0) {
     G.sheetT = (G.sheetT || 0) - dt;
     if (G.sheetT <= 0) { renderSheet(); G.sheetT = 0.25; }
   }
+}
+
+// next-wave intel: what is coming, so you can build for it
+function updateIntel(h) {
+  const w = h[3] | 0;
+  const active = h[13] > 0;
+  const key = w + ':' + active;
+  if (key === G.intelKey) return;
+  G.intelKey = key;
+  const p = f32(W.wave_preview(w + 1), 16);
+  const parts = [];
+  for (let k = 0; k < 11; k++) {
+    if (p[k] <= 0) continue;
+    const boss = k >= 8;
+    parts.push(`<span class="ic${boss ? ' boss' : ''}" style="--c:${ENEMY_CSS[k]}"><i></i>${boss ? '⚠ ' : p[k] + '× '}${ENEMY_NAMES[k]}</span>`);
+  }
+  const tag = ENEMY_INTRO[w + 1] ? '<span class="ic new">NEW</span>' : (w + 1) % 5 === 0 && (w + 1) % 10 ? '<span class="ic new">RUSH</span>' : '';
+  $('intel').innerHTML = `<small>${active ? 'AFTER THIS' : 'NEXT'} · W${w + 1}</small>${tag}${parts.join('')}`;
+}
+
+// ---------------------------------------------------------------- tutorial
+function coachCell() {
+  let best = null, bs = -1e9;
+  const gw = W.grid_w(), gh = W.grid_h();
+  for (let z = 0; z < gh; z++) for (let x = 0; x < gw; x++) {
+    if (W.cell(x, z) !== 0) continue;
+    let n = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (W.cell(x + dx, z + dz) === 1) n++;
+    const sc = n * 10 - Math.abs(z - gh * 0.3) - Math.abs(x - gw / 2) * 0.5;
+    if (sc > bs) { bs = sc; best = [x, z]; }
+  }
+  return best;
+}
+const COACH = [
+  'Tap the glowing tile beside the road.',
+  'Now pick PULSE LASER from the bar below.',
+  'Towers fire on their own. Tap ▶ to send the first wave.',
+  'Kills pay credits. Keep building while the wave runs.',
+  'Wave cleared! Tap your tower to upgrade it.',
+  'Upgrades stack to level 6. Mix tower types: neighbours resonate and elements combo. Good luck.',
+];
+function coachUpdate(h, dt) {
+  const c = G.coach;
+  if (!c) return;
+  c.t += dt;
+  const towers = h[22] | 0, wave = h[3] | 0, active = h[13] > 0;
+  const prev = c.step;
+  if (c.step === 0 && (G.selCell || towers > 0)) c.step = towers > 0 ? 2 : 1;
+  else if (c.step === 1 && towers > 0) c.step = 2;
+  else if (c.step === 2 && wave >= 1) c.step = 3;
+  else if (c.step === 3 && wave >= 1 && !active) c.step = 4;
+  else if (c.step === 4 && G.selTower >= 0) c.step = 5;
+  else if (c.step === 5 && c.t > 7) { endCoach(); return; }
+  if (c.step === 1 && !G.selCell && towers === 0) c.step = 0;
+  if (prev !== c.step || !c.shown) {
+    c.shown = true;
+    c.t = 0;
+    const box = $('coach');
+    box.classList.remove('hidden');
+    box.style.bottom = (innerHeight - $('controls').getBoundingClientRect().top + 10) + 'px';
+    box.querySelector('p').textContent = COACH[c.step];
+    box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+    towerButtons.forEach((b, k) => b.classList.toggle('coach', c.step === 1 && k === 0));
+    $('b-next').classList.toggle('coach', c.step === 2);
+    if (c.step === 0) c.cell = coachCell();
+    if (c.step === 4) {
+      const T = f32(W.towers_ptr(), W.towers_len());
+      c.cell = T.length >= 14 ? [Math.floor(T[0]), Math.floor(T[1])] : null;
+    }
+  }
+}
+function endCoach() {
+  G.coach = null;
+  save.tutorial = true;
+  persist();
+  $('coach').classList.add('hidden');
+  towerButtons.forEach((b) => b.classList.remove('coach'));
+  $('b-next').classList.remove('coach');
 }
 
 // ---------------------------------------------------------------- tower bar
@@ -491,6 +745,7 @@ function buildTowerBar() {
     const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = t.short;
     const cost = document.createElement('span'); cost.className = 'cost'; cost.textContent = '¢' + W.build_cost(k);
     b.append(nm, cost);
+    if (G.allowed && !G.allowed.includes(k)) { b.classList.add('locked'); cost.textContent = 'LOCKED'; }
     b.addEventListener('click', () => onTowerButton(k));
     bar.appendChild(b);
     towerButtons.push(b);
@@ -506,6 +761,7 @@ function refreshTowerBar() {
 
 function onTowerButton(k) {
   A.init();
+  if (G.allowed && !G.allowed.includes(k)) { A.deny(); toast('Not in today\'s arsenal'); return; }
   G.orbitalArmed = false;
   if (G.selCell && W.cell(G.selCell[0], G.selCell[1]) === 0) {
     const r = W.build(k, G.selCell[0], G.selCell[1]);
@@ -589,10 +845,26 @@ function renderSheet() {
   if (ups._key !== key) {
     ups._key = key;
     ups.innerHTML = '';
+    const curCells = statCells(kind, info, info[21], info[22], info[23]);
+    const deltas = (br) => {
+      let next, dm = info[21], rm = info[22];
+      if (level >= 6) {
+        next = info;
+        dm = dm * (1 + 0.3 * (oc + 1)) / (1 + 0.3 * oc);
+        rm = rm * (1 + 0.05 * (oc + 1)) / (1 + 0.05 * oc);
+      } else {
+        next = Float32Array.from(f32(W.preview(kind, level + 1, level === 3 ? br : branch), 32));
+      }
+      const range = next[2] + (info[23] - info[2]);
+      const nc = statCells(kind, next, dm, rm, range);
+      const cur = Object.fromEntries(curCells);
+      return nc.filter(([l, v]) => cur[l] !== v).slice(0, 3)
+        .map(([l, v]) => `<span>${l} ${cur[l] !== undefined ? cur[l] + '→' : '+'}<b>${v}</b></span>`).join('');
+    };
     const mk = (nm, desc, br, ult) => {
       const b = document.createElement('button');
       b.className = 'upbtn' + (credits < cost ? ' poor' : '');
-      b.innerHTML = `${ult ? '<div class="ult">ULTIMATE</div>' : ''}<div class="un">${nm}</div><div class="ud">${desc}</div><div class="uc">¢${fmt(cost)}</div>`;
+      b.innerHTML = `${ult ? '<div class="ult">ULTIMATE</div>' : ''}<div class="un">${nm}</div><div class="ud">${desc}</div><div class="udelta">${deltas(br)}</div><div class="uc">¢${fmt(cost)}</div>`;
       b.addEventListener('click', () => {
         if (W.upgrade(i, br)) { renderSheet(); }
         else { A.deny(); toast('Not enough credits'); }
@@ -614,6 +886,7 @@ function renderSheet() {
       mk(nm, desc, branch, level === 5);
     }
   }
+  $('s-hint').textContent = SYNERGY_HINT[kind];
   $('s-target').textContent = 'TARGET: ' + TARGETS[info[28]];
   $('s-target').classList.toggle('hidden', kind === 4 || kind === 5 || (kind === 1 && info[17] > 0));
   $('s-sell').textContent = 'SELL ¢' + fmt(info[26]);
@@ -716,7 +989,7 @@ $('s-target').addEventListener('click', () => {
 // menus
 let screenStack = [];
 function showScreen(id) {
-  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios']) $(s).classList.toggle('hidden', s !== id);
+  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios', 'achv']) $(s).classList.toggle('hidden', s !== id);
   if (id) screenStack.push(id);
 }
 document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => {
@@ -728,12 +1001,22 @@ document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', ()
 $('m-play').addEventListener('click', () => { A.init(); A.tap(); renderSectors(); showScreen('sectors'); });
 $('m-perks').addEventListener('click', () => { A.init(); A.tap(); renderPerks(); showScreen('perks'); });
 $('m-settings').addEventListener('click', () => { A.init(); A.tap(); showScreen('settings'); });
+$('m-achv').addEventListener('click', () => { A.init(); A.tap(); renderAchievements(); showScreen('achv'); });
+$('m-continue').addEventListener('click', () => {
+  A.init(); A.tap();
+  const r = save.run;
+  if (!r) return;
+  screenStack = [];
+  startGame(r.map, { resume: r, daily: r.daily });
+});
+$('coach').querySelector('small').addEventListener('click', () => { A.tap(); endCoach(); toast('Tutorial skipped'); });
 $('p-resume').addEventListener('click', () => togglePause());
-$('p-restart').addEventListener('click', () => { screenStack = []; G.paused = false; A.setPaused(false); startGame(G.map); });
+const restartRun = () => { screenStack = []; G.paused = false; A.setPaused(false); if (G.daily) startGame(G.daily.map, { daily: dailyConfig(G.daily.day) }); else startGame(G.map); };
+$('p-restart').addEventListener('click', restartRun);
 $('p-settings').addEventListener('click', () => showScreen('settings'));
 $('p-quit').addEventListener('click', () => quitToMenu());
-$('o-retry').addEventListener('click', () => { screenStack = []; startGame(G.map); });
-$('o-menu').addEventListener('click', () => quitToMenu());
+$('o-retry').addEventListener('click', restartRun);
+$('o-menu').addEventListener('click', () => { if (G.mode !== 'play') save.run = null; persist(); quitToMenu(); });
 $('o-continue').addEventListener('click', () => {
   screenStack = [];
   showScreen(null);
@@ -744,6 +1027,7 @@ $('o-continue').addEventListener('click', () => {
 });
 
 function quitToMenu() {
+  if (G.mode === 'play' && saveRun()) toast('Run saved at wave ' + save.run.wave);
   screenStack = [];
   G.mode = 'title';
   G.paused = false;
@@ -770,6 +1054,16 @@ function renderSectors() {
     diff.appendChild(b);
   });
   list.appendChild(diff);
+  const cfg = dailyConfig(dayNumber());
+  const d = save.daily;
+  const db = document.createElement('button');
+  db.className = 'sector daily';
+  const best = d.day === cfg.day ? d.best : 0;
+  db.innerHTML = `<div class="sn">★ DAILY RUN · ${SECTORS[cfg.map].name}</div>
+    <div class="sd">${cfg.mods.map((i) => `<b>${DAILY_MODS[i].name}</b> ${DAILY_MODS[i].desc}`).join('<br>')}${cfg.towers ? `<br>Arsenal: ${cfg.towers.map((k) => TOWERS[k].short).join(' · ')}` : ''}</div>
+    <div class="sb">${best ? 'TODAY: WAVE ' + best + ' · ' : ''}◆×1.5 · STREAK ${d.played >= cfg.day - 1 ? d.streak : 0}</div>`;
+  db.addEventListener('click', () => startDaily());
+  list.appendChild(db);
   SECTORS.forEach((s, i) => {
     const locked = s.unlock && (save.best[s.unlock[0]] || 0) < s.unlock[1];
     const b = document.createElement('button');
@@ -814,17 +1108,43 @@ function renderPerks() {
 
 function updateTitle() {
   $('m-shards').textContent = save.shards ? '◆' + save.shards : '';
+  const r = save.run;
+  $('m-continue').classList.toggle('hidden', !r);
+  if (r) $('m-continue').innerHTML = `CONTINUE <small>${r.daily ? 'DAILY' : SECTORS[r.map].name} · WAVE ${r.wave + 1}</small>`;
+  const got = ACHIEVEMENTS.filter((a) => save.ach[a.id]).length;
+  $('m-achv-n').textContent = `${got}/${ACHIEVEMENTS.length}`;
+}
+
+function renderAchievements() {
+  const got = ACHIEVEMENTS.filter((a) => save.ach[a.id]).length;
+  $('achv-sum').textContent = `${got} / ${ACHIEVEMENTS.length} UNLOCKED`;
+  $('achv-list').innerHTML = ACHIEVEMENTS.map((a) => `<div class="achv${save.ach[a.id] ? ' got' : ''}"><div><b>${save.ach[a.id] ? '🏆 ' : ''}${a.name}</b><small>${a.desc}</small></div><span>◆${a.shards}</span></div>`).join('');
+}
+
+function startDaily() {
+  const cfg = dailyConfig(dayNumber());
+  const d = save.daily;
+  if (d.played !== cfg.day) {
+    d.streak = d.played === cfg.day - 1 ? d.streak + 1 : 1;
+    d.played = cfg.day;
+    persist();
+  }
+  screenStack = [];
+  startGame(cfg.map, { daily: cfg });
 }
 
 // settings
-const sm = $('set-music'), ss = $('set-sfx'), sq = $('set-quality'), sh = $('set-shake'), sa = $('set-auto');
-sm.value = save.settings.music; ss.value = save.settings.sfx; sq.value = save.settings.quality; sh.checked = save.settings.shake; sa.checked = save.settings.auto;
+const sm = $('set-music'), ss = $('set-sfx'), sq = $('set-quality'), sh = $('set-shake'), sa = $('set-auto'), sc = $('set-calm'), sv = $('set-haptics');
+sm.value = save.settings.music; ss.value = save.settings.sfx; sq.value = save.settings.quality; sh.checked = save.settings.shake; sa.checked = save.settings.auto; sc.checked = save.settings.calm; sv.checked = save.settings.haptics;
 const applySettings = () => {
   save.settings.music = +sm.value; save.settings.sfx = +ss.value; save.settings.shake = sh.checked; save.settings.auto = sa.checked;
+  save.settings.calm = sc.checked; save.settings.haptics = sv.checked;
+  if (R) R.calm = sc.checked;
   A.setVolumes(save.settings.music, save.settings.sfx);
   persist();
 };
-[sm, ss, sh, sa].forEach((el) => el.addEventListener('input', applySettings));
+[sm, ss, sh, sa, sc, sv].forEach((el) => el.addEventListener('input', applySettings));
+$('set-tutorial').addEventListener('click', () => { save.tutorial = false; persist(); A.tap(); toast('Tutorial will run next game'); });
 sq.addEventListener('change', () => { save.settings.quality = sq.value; persist(); pickQuality(); });
 
 // ---------------------------------------------------------------- feedback helpers
@@ -846,7 +1166,7 @@ function toast(text) {
   while (box.children.length > 3) box.removeChild(box.firstChild);
   setTimeout(() => d.remove(), 2700);
 }
-function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch { /* unsupported */ } }
+function vibrate(p) { if (!save.settings.haptics) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch { /* unsupported */ } }
 
 // ---------------------------------------------------------------- PWA install
 let deferredPrompt = null;
@@ -877,6 +1197,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 async function boot() {
   try {
     R = new Renderer(canvas);
+    R.calm = !!save.settings.calm;
     A = new Audio();
     A.beatListeners.push(() => { if (W && (G.mode === 'title' || (G.mode === 'play' && !G.paused))) W.beat(); });
     await loadWasm();
@@ -887,7 +1208,7 @@ async function boot() {
     resize(true);
     window.addEventListener('resize', () => resize());
     window.addEventListener('orientationchange', () => setTimeout(() => resize(), 200));
-    document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused) togglePause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') { saveRun(); if (!G.paused) togglePause(); } });
     A.setVolumes(save.settings.music, save.settings.sfx);
     requestAnimationFrame(frame);
     setTimeout(() => $('boot').classList.add('gone'), 300);
