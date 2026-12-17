@@ -260,6 +260,8 @@ pub extern "C" fn tower_info(ti: u32) -> *const f32 {
     b[30] = t.reso as f32;
     b[31] = t.buff_rate + t.buff_dmg + t.buff_range;
     b[32] = t.oc as f32;
+    b[33] = t.ult_t.max(0.0);
+    b[34] = t.ult_cd;
     b.as_ptr()
 }
 
@@ -311,7 +313,7 @@ pub extern "C" fn render() {
             t.flash,
             t.stars as f32,
             t.buff_rate + t.buff_dmg,
-            od,
+            if t.ult_t > 0.0 { 1.6 } else { od },
             t.ramp,
             t.reso as f32,
             g.range_of(i),
@@ -341,6 +343,9 @@ pub extern "C" fn render() {
         flags += 16.0 * e.elite as f32;
         if e.uid == g.mark_uid {
             flags += 128.0;
+        }
+        if e.enraged {
+            flags += 256.0;
         }
         let bob = ((g.time * 3.0 + e.uid as f32).sin() * 0.06) * if e.stun_t > 0.0 { 0.0 } else { 1.0 };
         b.enemies.extend_from_slice(&[
@@ -460,6 +465,8 @@ pub extern "C" fn render() {
         h[34] = g.enemies[m].z;
     }
     h[35] = g.elites as f32;
+    h[36] = g.streak as f32;
+    h[37] = g.best_streak as f32;
     // boss hp fraction (first boss alive)
     h[26] = 0.0;
     h[27] = -1.0;
@@ -595,4 +602,10 @@ pub extern "C" fn mark_at(x: f32, z: f32) -> i32 {
 pub extern "C" fn tower_fresh(ti: u32) -> i32 {
     let g = &w().game;
     g.towers.get(ti as usize).map_or(0, |t| t.fresh as i32)
+}
+
+/// OVERCHARGE a max-level tower. Returns 1 on success.
+#[no_mangle]
+pub extern "C" fn ultimate(ti: u32) -> i32 {
+    w().game.ultimate(ti as usize) as i32
 }

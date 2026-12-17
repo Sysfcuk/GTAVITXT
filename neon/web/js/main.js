@@ -17,6 +17,7 @@ const save = (() => {
   s.runs ??= 0; s.tutorial ??= false;
   s.ach ??= {}; s.synSeen ??= [false, false, false]; s.run ??= null; s.seen ??= []; s.tips ??= {};
   s.daily = { day: -1, best: 0, streak: 0, played: -1, ...(s.daily || {}) };
+  s.stats = { runs: 0, time: 0, kills: 0, bosses: 0, waves: 0, built: 0, ults: 0, bestWave: 0, bestCombo: 0, bestStreak: 0, shards: 0, ...(s.stats || {}) };
   return s;
 })();
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* private mode */ } };
@@ -41,6 +42,7 @@ async function loadWasm() {
 
 // ---------------------------------------------------------------- state
 const G = {
+  evSeen: {},
   mode: 'title', // title | play | over
   paused: false,
   map: 0,
@@ -193,7 +195,9 @@ function startGame(map, opts = {}) {
   A.menu = false; A.intensity = 0; A.boss = false;
   R.desat = 0;
   layoutSafe();
-  if (daily) {
+  if (daily && daily.custom) {
+    announce('CUSTOM RUN', daily.mods.map((i) => DAILY_MODS[i].name).join(' · ') || 'NO MUTATORS', '#9a6bff');
+  } else if (daily) {
     announce('DAILY RUN', daily.mods.map((i) => DAILY_MODS[i].name).join(' · '), '#ffc23a');
     setTimeout(() => daily.mods.forEach((i, k) => setTimeout(() => toast(DAILY_MODS[i].name + ': ' + DAILY_MODS[i].desc), k * 900)), 1500);
   } else if (resumed) {
@@ -206,6 +210,8 @@ function startGame(map, opts = {}) {
   R.dying.length = 0; R.bolts.length = 0;
   if (resumed && resume.augOffer) setTimeout(() => offerAugments(resume.augOffer), 1200);
   G.coach = !save.tutorial && !resumed && !daily ? { step: 0, t: 0, cell: null } : null;
+  R.resetView();
+  if (!resumed) life('runs');
   $('coach').classList.add('hidden');
 }
 
@@ -282,6 +288,9 @@ function frame(now) {
     parts: f32(W.parts_ptr(), W.parts_len()), partsN: W.parts_len() / 12,
     rings: f32(W.rings_ptr(), W.rings_len()), ringsN: W.rings_len() / 10,
   };
+  let layers = 0;
+  if (G.mode === 'play') for (let i = 0; i < S.towersN; i++) layers |= 1 << S.towers[i * 14 + 2];
+  A.layers = layers;
   const hud = f32(W.hud_ptr(), 40);
   const ev = f32(W.events_ptr(), W.events_len());
   handleEvents(ev, G.mode !== 'play');
@@ -313,7 +322,7 @@ function frame(now) {
   updateHeat();
   R.focus.amt += ((G.cine > 0.35 ? 1 : 0) - R.focus.amt) * Math.min(1, dt * 5);
   updateSelectionVisuals();
-  if (G.mode === 'play') coachUpdate(hud, dt);
+  if (G.mode === 'play') { coachUpdate(hud, dt); if (!G.paused) save.stats.time += dt; }
   R.frame(dt, S);
   if (G.wantShot) { G.wantShot = false; captureShot(); }
   autoQuality(dt);
@@ -341,22 +350,30 @@ function updateSelectionVisuals() {
 }
 
 // ---------------------------------------------------------------- events
+const PAN_A = new Set([4, 16, 17, 18, 19, 21, 22, 23]);
+const PAN_B = new Set([1, 11, 29]);
 function handleEvents(ev, quiet) {
   for (let i = 0; i < ev.length; i += 6) {
     const t = ev[i], a = ev[i + 1], b = ev[i + 2], c = ev[i + 3], d = ev[i + 4], e = ev[i + 5];
+    // place positional sounds in the stereo field by where they are on screen
+    const px = PAN_A.has(t) ? [a, b] : PAN_B.has(t) ? [b, c] : null;
+    A.pan = px && R.VP ? Math.max(-1, Math.min(1, R.project(px[0], 0, px[1])[0] * 2 - 1)) : 0;
+    if (t >= 28) G.evSeen[t] = (G.evSeen[t] || 0) + 1;
     switch (t) {
       case 1: if (!quiet || Math.random() < 0.3) A.shoot(a, d, e); break;
-      case 3: R.addDying(a, b, c); if (!quiet) { A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); if (!save.seen[a]) { save.seen[a] = 1; persist(); } } break;
+      case 3: R.addDying(a, b, c); if (!quiet) { life('kills'); A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); if (!save.seen[a]) { save.seen[a] = 1; persist(); } } break;
       case 26: R.addNumber(a, b, c, d); break;
       case 27: onSynergy(a, b, c, quiet); break;
+      case 28: if (!quiet) onEnrage(a, b, c); break;
+      case 29: onUlt(a, b, c, d, quiet); break;
       case 4: R.addScorch(a, b, c * 0.8 + 0.25, 0.25 + 0.12 * c); A.explode(c, d === 2); R.addLight(a, 0.6, b, d === 1 ? [1, 0.2, 0.6] : [1, 0.5, 0.15], 2 + c * 2, 1.5 + c, 0.35); break;
       case 5: if (!quiet) onLeak(a, b); break;
       case 6: if (!quiet) onWave(a, b); break;
-      case 7: if (!quiet) onClear(a, b, c, d); break;
+      case 7: if (!quiet) onClear(a, b, c, d, e); break;
       case 9: if (!quiet) onCombo(a); break;
       case 10: A.overdrive(); announce('OVERDRIVE', 'ALL TOWERS ×2 FIRE RATE', '#ff2a9a'); R.flash = 0.5; vibrate([30, 40, 60]); break;
-      case 11: A.build(a); break;
-      case 12: A.upgrade(Math.min(b, 7)); if (b === 6 && !quiet) { announce(upgradeName(a, b, e), 'ULTIMATE ONLINE', TOWERS[a].css); R.flash = 0.35; } else if (b > 6 && !quiet) toast(`${TOWERS[a].short} OVERCLOCK +${b - 6}`); break;
+      case 11: A.build(a, b); R.addBuild(b, c, a, 0); if (!quiet) life('built'); break;
+      case 12: A.upgrade(Math.min(b, 7)); R.addBuild(c, d, a, b); if (b === 6 && !quiet) { announce(upgradeName(a, b, e), 'ULTIMATE ONLINE', TOWERS[a].css); R.flash = 0.35; } else if (b > 6 && !quiet) toast(`${TOWERS[a].short} OVERCLOCK +${b - 6}`); break;
       case 13: A.sell(); break;
       case 14: onGameOver(false); break;
       case 15: onGameOver(true); break;
@@ -390,8 +407,31 @@ function onSynergy(x, z, type, quiet) {
   }
 }
 
+function onEnrage(x, z, kind) {
+  announce(ENEMY_NAMES[kind], 'PHASE 2 · ENRAGED', '#ff2050');
+  A.enrage();
+  R.flash = 0.3;
+  R.addScorch(x, z, 1.6, 0.7);
+  R.addNumber(x, z, 'ENRAGED!', 23);
+  R.addLight(x, 1.5, z, [1.5, 0.1, 0.3], 8, 6, 0.8);
+  vibrate([40, 30, 40, 30, 90]);
+  if (!save.tips.enrage) { save.tips.enrage = 1; persist(); setTimeout(() => toast('Bosses enrage at half health: faster, more escorts'), 900); }
+}
+
+function onUlt(ti, x, z, kind, quiet) {
+  A.ult(kind, x);
+  R.addNumber(x, z, 'OVERCHARGE!', 22);
+  R.addLight(x, 1.2, z, [1.4, 1.2, 1.6], 6, 4, 0.6);
+  R.flash = Math.max(R.flash, 0.15);
+  if (quiet) return;
+  life('ults');
+  vibrate([20, 20, 40]);
+  if (ti === G.selTower) renderSheet();
+}
+
 function onBossDown(x, z, kind) {
   G.runStats.bosses++;
+  life('bosses');
   if (kind === 10) G.runStats.overlord = true;
   announce('BOSS DESTROYED', ENEMY_NAMES[kind], '#ffc23a');
   A.bossDown();
@@ -439,13 +479,22 @@ function onWave(w, boss) {
   }
 }
 
-function onClear(w, bonus, interest, income) {
+function onClear(w, bonus, interest, income, streak) {
   A.clear();
-  let s = `WAVE ${w} CLEAR  +¢${bonus}`;
+  life('waves');
+  if (streak >= 2) { A.perfect(streak); R.addNumber(4.5, 6, `PERFECT ×${streak}`, 21); }
+  save.stats.bestStreak = Math.max(save.stats.bestStreak, streak);
+  let s = `WAVE ${w} CLEAR  +¢${bonus}${streak >= 2 ? ` (PERFECT ×${streak})` : ''}`;
   if (interest > 0) s += `  +¢${interest} interest`;
   if (income > 0) s += `  +¢${income} hype`;
   toast(s);
   if (save.settings.auto && G.mode === 'play') G.autoT = 3;
+  if (w > 40 && w % 10 === 0 && G.mode === 'play') {
+    const bonusShards = 10 * (w / 10 - 3);
+    save.shards += bonusShards;
+    persist();
+    setTimeout(() => { announce('MILESTONE · WAVE ' + w, `+◆${bonusShards} DATA SHARDS`, '#ffc23a'); A.achievement(); R.flash = 0.4; vibrate([30, 30, 30, 30, 60]); }, 400);
+  }
   if (G.mode === 'play' && w % 5 === 0) setTimeout(() => offerAugments(), 900);
   else setTimeout(() => saveRun(), 0);
 }
@@ -495,6 +544,7 @@ function augChips() {
 
 function onCombo(n) {
   A.combo(n);
+  save.stats.bestCombo = Math.max(save.stats.bestCombo, n);
   const name = COMBO_NAMES[n] || 'UNSTOPPABLE';
   announce(`×${n} ${name}`, 'COMBO', n >= 100 ? '#ffc23a' : '#29e8ff');
 }
@@ -507,7 +557,10 @@ function onGameOver(victory) {
   const reached = victory ? wave : Math.max(0, wave - 1);
   let shards = Math.floor((reached * (1 + G.map * 0.25) + G.runStats.bosses * 5 + (victory ? 40 : 0)) * DIFFS[G.diff].shards);
   let dailyLine = '';
-  if (G.daily) {
+  if (G.daily && G.daily.custom) {
+    shards = Math.floor(shards * customMult(G.daily.mods));
+    dailyLine = `<div class="st"><small>MUTATORS</small><b>◆×${customMult(G.daily.mods).toFixed(2)}</b></div>`;
+  } else if (G.daily) {
     shards = Math.floor(shards * 1.5);
     const d = save.daily;
     const newDailyBest = d.day !== G.daily.day || reached > d.best;
@@ -518,6 +571,8 @@ function onGameOver(victory) {
   }
   save.shards += shards;
   save.runs++;
+  save.stats.shards += shards;
+  save.stats.bestWave = Math.max(save.stats.bestWave, reached);
   const newBest = !G.daily && reached > prevBest;
   if (newBest) save.best[G.map] = reached;
   if (!victory) save.run = null;
@@ -596,7 +651,7 @@ function runState() {
   return {
     cleared, leaked: h[24] | 0, combo: h[16] | 0, maxLevel, maxOc, kinds: kinds.size, stars,
     bosses: G.runStats.bosses, overlord: G.runStats.overlord, syn: [h[28], h[29], h[30]], credits: h[0],
-    diff: G.diff, daily: !!G.daily, streak: save.daily.streak,
+    diff: G.diff, daily: !!G.daily && !G.daily.custom, streak: save.daily.streak, perfect: h[37] | 0,
     augs: AUGMENTS.reduce((n, _, i) => n + W.aug_count(i), 0),
   };
 }
@@ -820,7 +875,7 @@ function shareCard() {
   x.fillText(title, 540, 560);
   x.shadowBlur = 0;
   x.font = '600 34px "SF Mono", Menlo, monospace'; x.fillStyle = '#b9a6ff';
-  x.fillText((G.daily ? 'DAILY RUN · ' : '') + SECTORS[G.map].name + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), 540, 620);
+  x.fillText((G.daily ? (G.daily.custom ? 'CUSTOM RUN · ' : 'DAILY RUN · ') : '') + SECTORS[G.map].name + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), 540, 620);
   const cells = [['WAVE', String(h[3] | 0)], ['KILLS', fmt(h[15])], ['BEST COMBO', '×' + (h[16] | 0)], ['SYNERGY HITS', fmt(h[28] + h[29] + h[30])]];
   cells.forEach(([l, v], i) => {
     const cx = 290 + (i % 2) * 500, cy = 760 + Math.floor(i / 2) * 210;
@@ -920,7 +975,8 @@ function buildTowerBar() {
     const cost = document.createElement('span'); cost.className = 'cost'; cost.textContent = '¢' + W.build_cost(k);
     b.append(nm, cost);
     if (G.allowed && !G.allowed.includes(k)) { b.classList.add('locked'); cost.textContent = 'LOCKED'; }
-    b.addEventListener('click', () => onTowerButton(k));
+    b.addEventListener('click', () => { if (performance.now() - (G.suppressBarClick || 0) < 400) return; onTowerButton(k); });
+    b.addEventListener('pointerdown', (e) => startBarDrag(k, e));
     bar.appendChild(b);
     towerButtons.push(b);
   });
@@ -1060,6 +1116,15 @@ function renderSheet() {
       mk(nm, desc, branch, level === 5);
     }
   }
+  const ub = $('s-ult');
+  ub.classList.toggle('hidden', level < 6);
+  if (level >= 6) {
+    const ut = info[33], cd = info[34];
+    ub.classList.toggle('live', ut > 0);
+    ub.classList.toggle('ready', ut <= 0 && cd <= 0);
+    ub.textContent = ut > 0 ? `⚡ OVERCHARGED · ${ut.toFixed(1)}s` : cd > 0 ? `⚡ OVERCHARGE · ${Math.ceil(cd)}s` : '⚡ OVERCHARGE · READY';
+    ub.style.setProperty('--p', ut > 0 ? (ut / 6 * 100).toFixed(0) + '%' : cd > 0 ? ((1 - cd / 40) * 100).toFixed(0) + '%' : '100%');
+  }
   $('s-hint').textContent = SYNERGY_HINT[kind];
   $('s-target').textContent = 'TARGET: ' + TARGETS[info[28]];
   $('s-target').classList.toggle('hidden', kind === 4 || kind === 5 || (kind === 1 && info[17] > 0));
@@ -1068,26 +1133,110 @@ function renderSheet() {
 
 // ---------------------------------------------------------------- input
 let down = null;
+const ptrs = new Map();
+let pinch = null;
+function pinchState() {
+  const [a, b] = [...ptrs.values()];
+  return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+}
+function panBy(x0, y0, x1, y1) {
+  const p0 = R.pick(x0, y0), p1 = R.pick(x1, y1);
+  if (p0 && p1) R.panView(p0.x - p1.x, p0.z - p1.z);
+}
 canvas.addEventListener('pointerdown', (e) => {
   A.init();
-  down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) { pinch = { ...pinchState(), zoom: R.view.zoom }; down = null; return; }
+  down = { x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, pan: false };
 });
 canvas.addEventListener('pointermove', (e) => {
+  const pp = ptrs.get(e.pointerId);
+  if (pp) { pp.x = e.clientX; pp.y = e.clientY; }
   if (G.mode !== 'play') return;
+  if (pinch && ptrs.size >= 2) {
+    const st = pinchState();
+    R.zoomView(pinch.zoom * st.d / Math.max(20, pinch.d) / R.view.zoom);
+    panBy(pinch.mx, pinch.my, st.mx, st.my);
+    pinch.mx = st.mx; pinch.my = st.my;
+    return;
+  }
+  if (down && R.view.zoom > 1.02 && (down.pan || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14)) {
+    down.pan = true;
+    panBy(down.lx, down.ly, e.clientX, e.clientY);
+    down.lx = e.clientX; down.ly = e.clientY;
+  }
   if (e.pointerType === 'mouse') {
     const p = R.pick(e.clientX, e.clientY);
     G.hover = p && p.x >= 0 && p.z >= 0 && p.x < R.W && p.z < R.H ? [Math.floor(p.x), Math.floor(p.z)] : null;
   }
 });
+const endPtr = (e) => {
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) { pinch = null; R.settleView(); } down = null; return; }
+};
+canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('pointerup', (e) => {
-  if (!down) return;
+  const wasPinch = !!pinch;
+  endPtr(e);
+  if (wasPinch || !down) return;
   const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+  const pan = down.pan;
   down = null;
-  if (moved > 14 || G.mode !== 'play' || G.paused) return;
+  if (pan || moved > 14 || G.mode !== 'play' || G.paused) return;
   const p = R.pick(e.clientX, e.clientY);
   if (!p) return;
   onTap(p.x, p.z);
 });
+canvas.addEventListener('wheel', (e) => {
+  if (G.mode !== 'play') return;
+  e.preventDefault();
+  const before = R.pick(e.clientX, e.clientY);
+  R.zoomView(Math.exp(-e.deltaY * 0.0015));
+  R.updateCamera(0);
+  const after = R.pick(e.clientX, e.clientY);
+  if (before && after) R.panView(before.x - after.x, before.z - after.z);
+  R.settleView();
+}, { passive: false });
+canvas.addEventListener('dblclick', () => { if (G.mode === 'play') R.resetView(); });
+
+// drag a tower from the bar straight onto the board
+let dragT = null;
+function startBarDrag(k, e) {
+  if (G.mode !== 'play' || (G.allowed && !G.allowed.includes(k))) return;
+  dragT = { k, x: e.clientX, y: e.clientY, on: false };
+}
+window.addEventListener('pointermove', (e) => {
+  if (!dragT) return;
+  if (!dragT.on && dragT.y - e.clientY > 24) {
+    dragT.on = true;
+    dragT.prevKind = G.placeKind;
+    G.placeKind = dragT.k; G.selCell = null; closeSheet(); refreshTowerBar();
+    A.tap(); vibrate(10);
+  }
+  if (!dragT.on) return;
+  // lift the ghost above the finger so it stays visible
+  const lift = e.pointerType === 'mouse' ? 0 : 56;
+  const p = R.pick(e.clientX, e.clientY - lift);
+  const ok = p && p.x >= 0 && p.z >= 0 && p.x < R.W && p.z < R.H;
+  G.hover = ok ? [Math.floor(p.x), Math.floor(p.z)] : null;
+});
+window.addEventListener('pointerup', () => {
+  if (!dragT) return;
+  const d = dragT;
+  dragT = null;
+  if (!d.on) return;
+  G.suppressBarClick = performance.now();
+  const at = G.hover;
+  G.hover = null;
+  if (at && W.cell(at[0], at[1]) === 0) {
+    const r = W.build(d.k, at[0], at[1]);
+    if (r < 0) { A.deny(); toast('Not enough credits'); }
+    if (!save.tips.drag) { save.tips.drag = 1; persist(); }
+  } else A.deny();
+  G.placeKind = -1;
+  refreshTowerBar();
+});
+window.addEventListener('pointercancel', () => { if (dragT?.on) { G.placeKind = -1; G.hover = null; refreshTowerBar(); } dragT = null; });
 
 function onTap(x, z) {
   if (G.orbitalArmed) {
@@ -1131,6 +1280,8 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { if (G.selTower >= 0 || G.placeKind >= 0 || G.selCell) { closeSheet(); G.placeKind = -1; G.selCell = null; G.orbitalArmed = false; refreshTowerBar(); } else togglePause(); }
   else if (e.key === 'f' || e.key === 'F') $('b-speed').click();
   else if (G.selTower >= 0 && (e.key === 'u' || e.key === 'U')) document.querySelector('.upbtn')?.click();
+  else if (G.selTower >= 0 && (e.key === 'o' || e.key === 'O')) $('s-ult').click();
+  else if (e.key === '0') R.resetView();
 });
 
 // ---------------------------------------------------------------- buttons
@@ -1158,6 +1309,11 @@ function togglePause() {
   showScreen(G.paused ? 'pause' : null);
 }
 $('s-close').addEventListener('click', () => closeSheet());
+$('s-ult').addEventListener('click', () => {
+  if (G.selTower < 0) return;
+  if (!W.ultimate(G.selTower)) { A.deny(); return; }
+  renderSheet();
+});
 $('s-sell').addEventListener('click', () => { if (G.selTower >= 0) { W.sell(G.selTower); closeSheet(); } });
 $('s-target').addEventListener('click', () => {
   if (G.selTower < 0) return;
@@ -1170,7 +1326,7 @@ $('s-target').addEventListener('click', () => {
 // menus
 let screenStack = [];
 function showScreen(id) {
-  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios', 'achv', 'codex']) $(s).classList.toggle('hidden', s !== id);
+  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios', 'achv', 'codex', 'custom']) $(s).classList.toggle('hidden', s !== id);
   if (id) screenStack.push(id);
 }
 document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => {
@@ -1182,7 +1338,7 @@ document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', ()
 $('m-play').addEventListener('click', () => { A.init(); A.tap(); renderSectors(); showScreen('sectors'); });
 $('m-perks').addEventListener('click', () => { A.init(); A.tap(); renderPerks(); showScreen('perks'); });
 $('m-settings').addEventListener('click', () => { A.init(); A.tap(); showScreen('settings'); });
-$('m-achv').addEventListener('click', () => { A.init(); A.tap(); renderAchievements(); showScreen('achv'); });
+$('m-achv').addEventListener('click', () => { A.init(); A.tap(); renderAchievements(); renderLifeStats(); showScreen('achv'); });
 $('m-codex').addEventListener('click', () => { A.init(); A.tap(); renderCodex(); showScreen('codex'); });
 document.querySelectorAll('#codex .tabs button').forEach((b) => b.addEventListener('click', () => { A.tap(); renderCodex(b.dataset.tab); }));
 $('o-share').addEventListener('click', () => { A.tap(); shareCard(); });
@@ -1195,7 +1351,7 @@ $('m-continue').addEventListener('click', () => {
 });
 $('coach').querySelector('small').addEventListener('click', () => { A.tap(); endCoach(); toast('Tutorial skipped'); });
 $('p-resume').addEventListener('click', () => togglePause());
-const restartRun = () => { screenStack = []; G.paused = false; A.setPaused(false); if (G.daily) startGame(G.daily.map, { daily: dailyConfig(G.daily.day) }); else startGame(G.map); };
+const restartRun = () => { screenStack = []; G.paused = false; A.setPaused(false); if (G.daily && G.daily.custom) startGame(G.daily.map, { daily: { ...G.daily, seed: (Math.random() * 1e9) | 0 } }); else if (G.daily) startGame(G.daily.map, { daily: dailyConfig(G.daily.day) }); else startGame(G.map); };
 $('p-restart').addEventListener('click', restartRun);
 $('p-settings').addEventListener('click', () => showScreen('settings'));
 $('p-quit').addEventListener('click', () => quitToMenu());
@@ -1249,6 +1405,11 @@ function renderSectors() {
     <div class="sb">${best ? 'TODAY: WAVE ' + best + ' · ' : ''}◆×1.5 · STREAK ${d.played >= cfg.day - 1 ? d.streak : 0}</div>`;
   db.addEventListener('click', () => startDaily());
   list.appendChild(db);
+  const cb = document.createElement('button');
+  cb.className = 'sector custom';
+  cb.innerHTML = `<div class="sn">⚙ CUSTOM RUN</div><div class="sd">Pick a sector and stack mutators for a bigger shard payout.</div>`;
+  cb.addEventListener('click', () => { A.tap(); renderCustom(); showScreen('custom'); });
+  list.appendChild(cb);
   SECTORS.forEach((s, i) => {
     const locked = s.unlock && (save.best[s.unlock[0]] || 0) < s.unlock[1];
     const b = document.createElement('button');
@@ -1262,6 +1423,65 @@ function renderSectors() {
     });
     list.appendChild(b);
   });
+}
+
+// ---------------------------------------------------------------- custom runs
+const custom = { map: 0, mods: [] };
+function customMult(mods) { return 1 + mods.reduce((a, i) => a + (DAILY_MODS[i].bonus || 0), 0); }
+function renderCustom() {
+  const secs = $('cu-sectors');
+  secs.innerHTML = '';
+  SECTORS.forEach((s, i) => {
+    const locked = s.unlock && (save.best[s.unlock[0]] || 0) < s.unlock[1];
+    if (locked && custom.map === i) custom.map = 0;
+    const b = document.createElement('button');
+    b.textContent = locked ? '🔒' : s.name;
+    b.disabled = locked;
+    b.classList.toggle('on', custom.map === i);
+    b.addEventListener('click', () => { custom.map = i; A.tap(); renderCustom(); });
+    secs.appendChild(b);
+  });
+  const box = $('cu-mods');
+  box.innerHTML = '';
+  DAILY_MODS.forEach((m, i) => {
+    const on = custom.mods.includes(i);
+    const b = document.createElement('button');
+    b.className = 'mutator' + (on ? ' on' : '');
+    b.innerHTML = `<div><b>${m.name}</b><small>${m.desc}</small></div><span>+${Math.round(m.bonus * 100)}%</span>`;
+    b.addEventListener('click', () => {
+      A.tap();
+      custom.mods = on ? custom.mods.filter((k) => k !== i) : [...custom.mods, i].sort();
+      renderCustom();
+    });
+    box.appendChild(b);
+  });
+  $('cu-go').textContent = `LAUNCH · ◆×${customMult(custom.mods).toFixed(2)}`;
+}
+$('cu-go').addEventListener('click', () => {
+  A.init(); A.tap();
+  let towers = null;
+  if (custom.mods.some((i) => DAILY_MODS[i].towers)) {
+    const k = [0, 1, 2, 3, 4, 5];
+    towers = [];
+    while (towers.length < 3) towers.push(k.splice(Math.floor(Math.random() * k.length), 1)[0]);
+    towers.sort();
+  }
+  screenStack = [];
+  startGame(custom.map, { daily: { custom: true, day: -1, map: custom.map, mods: custom.mods.slice(), towers, seed: (Math.random() * 1e9) | 0 } });
+});
+
+// ---------------------------------------------------------------- lifetime stats
+function life(k, n = 1) { save.stats[k] = (save.stats[k] || 0) + n; }
+function renderLifeStats() {
+  const st = save.stats;
+  const hrs = st.time / 3600;
+  const cells = [
+    ['RUNS', fmt(st.runs)], ['PLAY TIME', hrs >= 1 ? hrs.toFixed(1) + 'h' : Math.round(st.time / 60) + 'm'],
+    ['MACHINES DOWN', fmt(st.kills)], ['BOSSES', fmt(st.bosses)], ['WAVES CLEARED', fmt(st.waves)],
+    ['TOWERS BUILT', fmt(st.built)], ['OVERCHARGES', fmt(st.ults)], ['BEST WAVE', st.bestWave],
+    ['BEST COMBO', '×' + st.bestCombo], ['BEST PERFECT', '×' + st.bestStreak], ['SHARDS EARNED', '◆' + fmt(st.shards)],
+  ];
+  $('lifestats').innerHTML = `<div class="rtitle">LIFETIME</div><div class="lgrid">${cells.map(([l, v]) => `<div class="st"><small>${l}</small><b>${v}</b></div>`).join('')}</div>`;
 }
 
 function renderPerks() {
@@ -1295,7 +1515,7 @@ function updateTitle() {
   $('m-shards').textContent = save.shards ? '◆' + save.shards : '';
   const r = save.run;
   $('m-continue').classList.toggle('hidden', !r);
-  if (r) $('m-continue').innerHTML = `CONTINUE <small>${r.daily ? 'DAILY' : SECTORS[r.map].name} · WAVE ${r.wave + 1}</small>`;
+  if (r) $('m-continue').innerHTML = `CONTINUE <small>${r.daily ? (r.daily.custom ? 'CUSTOM' : 'DAILY') : SECTORS[r.map].name} · WAVE ${r.wave + 1}</small>`;
   const got = ACHIEVEMENTS.filter((a) => save.ach[a.id]).length;
   $('m-achv-n').textContent = `${got}/${ACHIEVEMENTS.length}`;
 }

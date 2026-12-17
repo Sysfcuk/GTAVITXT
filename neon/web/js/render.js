@@ -87,7 +87,9 @@ export class Renderer {
     this.od = 0;
     this.desat = 0;
     this.focus = { x: 4.5, z: 7, amt: 0 }; // cinematic punch-in target
+    this.view = { zoom: 1, px: 0, pz: 0 }; // player pinch-zoom / pan
     this.dying = []; // glitch-dissolve ghosts of destroyed enemies
+    this.builds = []; // construction holograms
     this.bolts = []; // storm lightning
     this.storm = 0; // 0..1, set while a boss is on the board
     this.stormT = 3;
@@ -460,6 +462,31 @@ export class Renderer {
     this.bolts = this.bolts.filter((b) => b.t < b.life);
   }
 
+  // holographic construction scan for builds and upgrades
+  addBuild(x, z, kind, level) {
+    if (this.builds.length > 12) this.builds.shift();
+    this.builds.push({ x, z, kind, t: 0, life: level >= 6 ? 0.9 : 0.6, big: level >= 6 });
+  }
+  drawBuilds() {
+    const M = this.meshes;
+    for (const b of this.builds) {
+      const f = b.t / b.life, c = TOWER_COLOR[b.kind] || [1, 1, 1];
+      const e = 1 - f;
+      const h = 0.05 + f * (b.big ? 2.2 : 1.5);
+      const r = 0.48 + (b.big ? 0.2 : 0) * Math.sin(f * Math.PI);
+      const k = 1.4 * e;
+      // scan frame rising up the tower
+      const P = [[b.x - r, b.z - r], [b.x + r, b.z - r], [b.x + r, b.z + r], [b.x - r, b.z + r]];
+      for (let i = 0; i < 4; i++) {
+        const [ax, az] = P[i], [bx, bz] = P[(i + 1) % 4];
+        this.beams.push(ax, h, az, bx, h, bz, c[0] * k, c[1] * k, c[2] * k, 0.03, 1, 0, 0, 0);
+        this.beams.push(ax, 0.02, az, ax, h, az, c[0] * k * 0.5, c[1] * k * 0.5, c[2] * k * 0.5, 0.015, 1, 0, 0, 0);
+      }
+      // translucent scan plane
+      M.box.add.push(b.x, h, b.z, 0, r * 2, 0.01, r * 2, 0, ...c, 2, 1, 0, 1, 0.35 * e);
+    }
+  }
+
   addDying(kind, x, z) {
     if (this.dying.length > 40) this.dying.shift();
     const s = ENEMY_SIZE[kind] || 0.3;
@@ -556,15 +583,36 @@ export class Renderer {
     this.cam = { pitch, fov, aspect, dist: hi, tgt, shift: (m.ymax + m.ymin) / 2 - (yTop + yBot) / 2 };
   }
 
+  // player zoom / pan on top of the fitted camera
+  zoomView(f) {
+    const v = this.view;
+    v.zoom = Math.max(1, Math.min(2.6, v.zoom * f));
+    this.clampView();
+  }
+  panView(dx, dz) {
+    this.view.px += dx; this.view.pz += dz;
+    this.clampView();
+  }
+  clampView() {
+    const v = this.view, k = 1 - 1 / v.zoom;
+    const mx = (this.W || 0) * 0.5 * k + 0.5 * k, mz = (this.H || 0) * 0.5 * k + 0.5 * k;
+    v.px = Math.max(-mx, Math.min(mx, v.px));
+    v.pz = Math.max(-mz, Math.min(mz, v.pz));
+  }
+  settleView() { if (this.view.zoom < 1.06) this.resetView(); }
+  resetView() { this.view.zoom = 1; this.view.px = 0; this.view.pz = 0; }
+
   updateCamera(dt) {
     const c = this.cam;
+    const vw = this.view;
     const t = this.time;
     const sway = 0.25;
     const sh = this.shake;
     const jx = (Math.random() - 0.5) * sh * 0.35, jy = (Math.random() - 0.5) * sh * 0.35;
     const f = this.focus, fa = this.calm ? 0 : f.amt * f.amt * (3 - 2 * f.amt);
-    const cx = c.tgt[0] + (f.x - c.tgt[0]) * fa * 0.7, cz = c.tgt[2] + (f.z - c.tgt[2]) * fa * 0.7;
-    const dist = c.dist * (1 - 0.38 * fa);
+    const bx = c.tgt[0] + vw.px, bz = c.tgt[2] + vw.pz;
+    const cx = bx + (f.x - bx) * fa * 0.7, cz = bz + (f.z - bz) * fa * 0.7;
+    const dist = c.dist / vw.zoom * (1 - 0.38 * fa);
     const eye = [cx + Math.sin(t * 0.13) * sway + jx, c.tgt[1] + Math.sin(c.pitch) * dist + jy, cz + Math.cos(c.pitch) * dist];
     const tg = [cx + jx * 0.5, c.tgt[1] + jy * 0.5, cz];
     const M = this.camMatrices(eye, tg, c.fov, c.aspect, c.shift);
@@ -647,6 +695,14 @@ export class Renderer {
       if (kind === 4) this.rings.push(x, z, range, 0, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, br === 2 ? 0.8 : 1, 6, 0);
       if (kind === 5) this.rings.push(x, z, range, 0, c[0], c[1] * 0.7, c[2] * 0.3, 0.8, 7, 0);
       if (i === this.selTower) this.rings.push(x, z, range, 0, 0.6, 1.0, 1.0, 1, 5, 0);
+      if (od >= 1.5) {
+        // OVERCHARGE aura: a spinning crown, a beam into the sky and a shimmering range ring
+        M.ring.add.push(x, 1.3 + 0.1 * Math.sin(t * 8), z, t * 6, 0.55, 0.05, 0.55, 0, c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 2.5, 1, 0, 0, 1);
+        M.ring.add.push(x, 0.08, z, -t * 4, 0.8, 0.03, 0.8, 0, 2, 2, 2, 2, 1, 0, 0, 0.6);
+        this.beams.push(x, 0.5, z, x, 9, z, c[0], c[1], c[2], 0.06 + 0.03 * Math.sin(t * 20), 1, 0, 0, 0);
+        this.rings.push(x, z, range, 0, c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, 0.6 + 0.4 * Math.sin(t * 12), 0, 0);
+        lights.push({ x, y: 1.4, z, c, i: 2.2, r: 2.4 });
+      }
       // resonance links to adjacent towers of other kinds
       for (let j = i + 1; j < nt; j++) {
         const q = j * 14;
@@ -703,6 +759,7 @@ export class Renderer {
       this.rings.push(m.x, m.z, 0.55 + 0.06 * Math.sin(t * 10), 0, 2.5, 0.25, 0.35, 1, 5, 0);
       this.rings.push(m.x, m.z, 0.3, 0.05, 2.0, 0.2, 0.3, 0.6 + 0.4 * Math.sin(t * 14), 0, 0);
     }
+    this.drawBuilds();
     return lights;
   }
 
@@ -870,6 +927,15 @@ export class Renderer {
       if (lights.length < 40) lights.push({ x, y: y + 0.4, z, c: ec, i: 1.2, r: 1.6 });
       s *= 1.12;
     }
+    if ((flags & 256) && !dis) {
+      // enraged boss: red-hot tint, double counter-spinning spike rings, a pulsing red light
+      const p = 0.5 + 0.5 * Math.sin(t * 9);
+      c = [Math.min(1.6, c[0] * 0.4 + 1.1), c[1] * 0.25, c[2] * 0.35 + 0.1];
+      M.ring.add.push(x, y, z, t * 5, s * 1.3, 0.06, s * 1.3, 0, 1.6, 0.1, 0.25, 3, 1, 0, 0, 0.7 + 0.3 * p);
+      M.ring.add.push(x, y + s * 0.4, z, -t * 4, s * 1.0, 0.05, s * 1.0, 0.4, 1.4, 0.35, 0.05, 3, 1, 0, 0, 0.6);
+      if (lights.length < 40) lights.push({ x, y: y + 0.2, z, c: [1.5, 0.1, 0.25], i: 1.5 + p, r: 3 });
+      flash += 0.15 * p;
+    }
     if (cloaked) flash = 0;
     switch (kind) {
       case 0: M.octa[B].push(x, y, z, rot, s * 0.75, s, s * 0.75, 0, ...c, ei, 1, flash, holo, alpha); break;
@@ -932,6 +998,8 @@ export class Renderer {
     this.beams.pushArr(S.beams, S.beamsN);
     for (const d of this.dying) d.t += dt;
     this.dying = this.dying.filter((d) => d.t < d.life);
+    for (const b of this.builds) b.t += dt;
+    this.builds = this.builds.filter((b) => b.t < b.life);
     this.updateStorm(dt);
     this.updateFx(dt);
     this.rings.pushArr(S.rings, S.ringsN);

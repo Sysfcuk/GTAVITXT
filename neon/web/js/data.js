@@ -115,18 +115,20 @@ export const ACHIEVEMENTS = [
   { id: 'night40', name: 'NIGHTMARE FUEL', desc: 'Clear wave 40 on NIGHTMARE.', shards: 60, test: (s) => s.diff >= 2 && s.cleared >= 40 },
   { id: 'daily', name: 'DAILY GRIND', desc: 'Clear wave 15 in a daily run.', shards: 10, test: (s) => s.daily && s.cleared >= 15 },
   { id: 'aug8', name: 'FULLY AUGMENTED', desc: 'Hold 8 augments in one run.', shards: 20, test: (s) => s.augs >= 8 },
+  { id: 'perfect10', name: 'FLAWLESS', desc: 'Clear 10 waves in a row without a leak.', shards: 15, test: (s) => s.perfect >= 10 },
+  { id: 'wave60', name: 'LAST NEON STANDING', desc: 'Clear wave 60 in endless mode.', shards: 60, test: (s) => s.cleared >= 60 },
   { id: 'streak', name: 'CREATURE OF HABIT', desc: 'Play the daily run 5 days in a row.', shards: 25, test: (s) => s.streak >= 5 },
 ];
 
 // Daily run modifiers. hp/speed/reward multiply, credits/lives/interest add, cost multiplies.
 export const DAILY_MODS = [
-  { id: 'fast', name: 'OVERCLOCKED STREETS', desc: 'Enemies move 25% faster. Kills pay +20%.', speed: 1.25, reward: 1.2 },
-  { id: 'heavy', name: 'HEAVY METAL', desc: 'Enemies have +50% HP. Kills pay +30%.', hp: 1.5, reward: 1.3 },
-  { id: 'austerity', name: 'AUSTERITY', desc: 'No interest. Start with +¢400.', interest: -0.03, credits: 400 },
-  { id: 'glass', name: 'GLASS CORE', desc: 'Only 5 core integrity. Enemies have 20% less HP.', lives: -15, hp: 0.8 },
-  { id: 'arsenal', name: 'LIMITED ARSENAL', desc: 'Only three tower types are available.', towers: 3 },
-  { id: 'sponsor', name: 'CORPORATE SPONSOR', desc: 'Start with +¢1000. Everything costs 15% more.', credits: 1000, cost: 1.15 },
-  { id: 'acid', name: 'ACID RAIN', desc: 'Enemies are 15% slower but have +35% HP.', speed: 0.85, hp: 1.35 },
+  { id: 'fast', bonus: 0.25, name: 'OVERCLOCKED STREETS', desc: 'Enemies move 25% faster. Kills pay +20%.', speed: 1.25, reward: 1.2 },
+  { id: 'heavy', bonus: 0.3, name: 'HEAVY METAL', desc: 'Enemies have +50% HP. Kills pay +30%.', hp: 1.5, reward: 1.3 },
+  { id: 'austerity', bonus: 0.2, name: 'AUSTERITY', desc: 'No interest. Start with +¢400.', interest: -0.03, credits: 400 },
+  { id: 'glass', bonus: 0.4, name: 'GLASS CORE', desc: 'Only 5 core integrity. Enemies have 20% less HP.', lives: -15, hp: 0.8 },
+  { id: 'arsenal', bonus: 0.3, name: 'LIMITED ARSENAL', desc: 'Only three tower types are available.', towers: 3 },
+  { id: 'sponsor', bonus: 0.1, name: 'CORPORATE SPONSOR', desc: 'Start with +¢1000. Everything costs 15% more.', credits: 1000, cost: 1.15 },
+  { id: 'acid', bonus: 0.15, name: 'ACID RAIN', desc: 'Enemies are 15% slower but have +35% HP.', speed: 0.85, hp: 1.35 },
 ];
 
 export const ENEMY_DESC = [

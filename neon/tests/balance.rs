@@ -107,6 +107,12 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
             if g.od_meter >= OD_MAX {
                 g.overdrive();
             }
+            // ultimates when a boss is on the field or the core is threatened
+            if skill >= 1 && (g.boss_alive > 0 || g.danger > 0.6) {
+                for ti in 0..g.towers.len() {
+                    g.ultimate(ti);
+                }
+            }
             if g.orbital_cd <= 0.0 && g.danger > 0.7 {
                 // fire at the most advanced enemy
                 let mut bx = 0.0;
@@ -252,4 +258,59 @@ fn focus_fire_marks_and_targets() {
     assert_eq!(g.marked(), Some(last));
     assert!(g.mark_at(x, z)); // second tap clears
     assert_eq!(g.marked(), None);
+}
+
+/// OVERCHARGE only works on max-level towers and goes on cooldown.
+#[test]
+fn ultimate_needs_max_level_and_cools_down() {
+    let mut g = Game::new(0, 3, Perks::default());
+    g.credits = 1e7;
+    let a = g.build(PULSE, 0, 0) as usize;
+    assert!(!g.ultimate(a));
+    while g.towers[a].level < MAX_LEVEL {
+        assert!(g.upgrade(a, 1));
+    }
+    let r0 = g.rate_mult(a);
+    assert!(g.ultimate(a));
+    assert!(g.rate_mult(a) > r0 * 2.0);
+    assert!(!g.ultimate(a));
+    for _ in 0..(60.0 * (ULT_TIME + 1.0)) as usize {
+        g.tick(1.0 / 60.0);
+    }
+    assert!((g.rate_mult(a) - r0).abs() < 1e-4);
+    assert!(!g.ultimate(a));
+    for _ in 0..(60.0 * ULT_CD) as usize {
+        g.tick(1.0 / 60.0);
+    }
+    assert!(g.ultimate(a));
+}
+
+/// Clean waves build a streak that survives a snapshot.
+#[test]
+fn perfect_streak_counts_and_persists() {
+    let mut g = Game::new(0, 3, Perks::default());
+    g.credits = 1e6;
+    for (cx, cz) in [(2, 2), (4, 2), (6, 2), (2, 4), (4, 4), (6, 6)] {
+        let t = g.build(PULSE, cx, cz);
+        if t >= 0 {
+            for _ in 0..3 {
+                g.upgrade(t as usize, 0);
+            }
+        }
+    }
+    for _ in 0..3 {
+        g.next_wave();
+        let mut n = 0;
+        while g.state == ST_WAVE && n < 60 * 120 {
+            g.tick(1.0 / 60.0);
+            n += 1;
+        }
+    }
+    assert_eq!(g.leaked, 0);
+    assert_eq!(g.streak, 3);
+    let snap = g.snapshot();
+    let mut h = Game::new(0, 3, Perks::default());
+    assert!(h.restore(&snap));
+    assert_eq!(h.streak, 3);
+    assert_eq!(h.best_streak, 3);
 }

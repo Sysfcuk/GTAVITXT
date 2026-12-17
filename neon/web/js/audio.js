@@ -30,6 +30,15 @@ export class Audio {
     this.beatListeners = [];
     this.danger = 0;
     this.muffle = 0;
+    this.pan = 0;     // -1..1 stereo position of the next positional sfx
+    this.layers = 0;  // bitmask of tower kinds on the board: each adds a music layer
+  }
+
+  // stereo bus for the current pan, bucketed so nodes are shared
+  out() {
+    if (!this.pans) return this.sfx;
+    const i = Math.max(0, Math.min(6, Math.round((this.pan + 1) * 3)));
+    return this.pans[i];
   }
 
   init() {
@@ -51,6 +60,12 @@ export class Audio {
     this.duck.connect(this.musicFilter).connect(this.musicGain).connect(this.comp);
     this.drums = ctx.createGain(); this.drums.gain.value = 1; this.drums.connect(this.musicGain);
     this.sfx = ctx.createGain(); this.sfx.gain.value = this.sfxVol * 0.6; this.sfx.connect(this.comp);
+    if (ctx.createStereoPanner) {
+      this.pans = [];
+      for (let i = 0; i < 7; i++) { const p = ctx.createStereoPanner(); p.pan.value = (i / 3 - 1) * 0.85; p.connect(this.sfx); this.pans.push(p); }
+    }
+    // tower layers sit in the music bus
+    this.layerBus = ctx.createGain(); this.layerBus.gain.value = 0.9; this.layerBus.connect(this.duck);
     // reverb
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.impulse(2.8, 2.5);
@@ -175,6 +190,7 @@ export class Audio {
       const m = 57 + motif[(Math.floor(s / 4) + (this.boss ? 3 : 0)) % motif.length];
       this.lead(m, t, SPB * 0.9);
     }
+    if (this.layers && !this.menu && L > 0.3) this.towerLayers(s, t, st, root, iv, L);
     // quantized kill dings
     let k = 0;
     while (this.killQueue.length && k < 3) {
@@ -186,6 +202,56 @@ export class Audio {
       k++;
     }
     if (this.killQueue.length > 6) this.killQueue.length = 6;
+  }
+
+  // Each tower kind on the board adds its own voice to the track.
+  towerLayers(s, t, st, root, iv, L) {
+    const has = (k) => this.layers & (1 << k);
+    const ctx = this.ctx;
+    const bar = Math.floor(s / 16);
+    // PULSE: offbeat high chirps
+    if (has(0) && st % 4 === 2) this.blip(root + 36 + iv[(st >> 2) % iv.length], t, 0.018, 'square', 0.05);
+    // RAIL: a sub stab on the "and" of beat 3
+    if (has(1) && st === 10) {
+      const g = ctx.createGain(); g.connect(this.layerBus);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.3); lp.connect(g);
+      this.osc('sawtooth', mtof(root - 12), t, 0.35, lp);
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+    }
+    // TESLA: crackling ticks
+    if (has(2) && (st % 4 === 3 || (L > 2 && st % 8 === 5))) {
+      const g = ctx.createGain(); g.connect(this.layerBus);
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 9; bp.frequency.value = 2500 + (s * 977 % 4000); bp.connect(g);
+      this.noise(t, 0.04, bp);
+      g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    }
+    // MORTAR: tom fill closing every second bar
+    if (has(3) && bar % 2 === 1 && st >= 13) {
+      const g = ctx.createGain(); g.connect(this.layerBus);
+      const o = this.osc('sine', [180, 140, 105][st - 13], t, 0.25, g);
+      o.frequency.exponentialRampToValueAtTime(60, t + 0.2);
+      g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    }
+    // CRYO: glassy bells with long reverb
+    if (has(4) && (st === 0 || st === 6)) {
+      const g = ctx.createGain(); g.connect(this.layerBus);
+      const r = ctx.createGain(); r.gain.value = 0.9; g.connect(r).connect(this.revSend);
+      const f = mtof(root + 36 + iv[st === 0 ? 2 : 3]);
+      this.osc('sine', f, t, 1.2, g); this.osc('sine', f * 2.76, t, 0.5, g);
+      g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
+    }
+    // AMP: pumping sub-octave swell on every beat
+    if (has(5) && st % 4 === 0) {
+      const g = ctx.createGain(); g.connect(this.layerBus);
+      this.osc('triangle', mtof(root - 12 + iv[1]), t, SPB, g);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + SPB * 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + SPB * 0.95);
+    }
+  }
+  blip(m, t, v, type, delay) {
+    const g = this.ctx.createGain(); g.connect(this.layerBus);
+    this.osc(type, mtof(m), t, 0.08, g);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    const d = this.ctx.createGain(); d.gain.value = delay; g.connect(d).connect(this.delaySend);
   }
 
   // ------------------------------------------------------------ instruments
@@ -307,7 +373,7 @@ export class Audio {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 4;
     lp.frequency.setValueAtTime(4500, t); lp.frequency.exponentialRampToValueAtTime(600, t + 0.2);
     const g = ctx.createGain();
-    lp.connect(g).connect(sfx ? this.sfx : this.duck);
+    lp.connect(g).connect(sfx ? this.out() : this.duck);
     this.osc(type, mtof(m), t, 0.35, lp);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(v, t + 0.004);
@@ -349,7 +415,7 @@ export class Audio {
       case 0: {
         if (!this.ok('pulse', branch === 2 ? 0.07 : 0.05)) return;
         const n = this.chordNote(3, Math.floor(Math.random() * 4));
-        const g = ctx.createGain(); g.connect(this.sfx);
+        const g = ctx.createGain(); g.connect(this.out());
         const o = this.osc('square', mtof(n), t, 0.08, g);
         o.frequency.exponentialRampToValueAtTime(mtof(n - 12), t + 0.06);
         g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
@@ -357,7 +423,7 @@ export class Audio {
       }
       case 1: {
         if (!this.ok('rail', 0.06)) return;
-        const g = ctx.createGain(); g.connect(this.sfx);
+        const g = ctx.createGain(); g.connect(this.out());
         const o = this.osc('sawtooth', branch === 1 ? 1600 : 2400, t, 0.4, g);
         o.frequency.exponentialRampToValueAtTime(60, t + 0.35);
         g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
@@ -380,7 +446,7 @@ export class Audio {
 
   thump(t, f, v) {
     const ctx = this.ctx;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const o = this.osc('sine', f, t, 0.3, g);
     o.frequency.exponentialRampToValueAtTime(f * 0.35, t + 0.2);
     g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
@@ -389,7 +455,7 @@ export class Audio {
   zap(links, level) {
     if (!this.ok('zap', 0.07)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6;
     bp.frequency.setValueAtTime(3000, t);
     for (let i = 0; i < 6; i++) bp.frequency.setValueAtTime(1200 + Math.random() * 4000, t + i * 0.02);
@@ -403,7 +469,7 @@ export class Audio {
   explode(size, cluster) {
     if (!this.ok(cluster ? 'bomblet' : 'boom', cluster ? 0.05 : 0.06)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
     lp.frequency.setValueAtTime(2500 + size * 1000, t); lp.frequency.exponentialRampToValueAtTime(120, t + 0.4 + size * 0.2);
     lp.connect(g);
@@ -423,7 +489,7 @@ export class Audio {
   chill(x) {
     if (!this.ok('cryo', 0.25)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     this.osc('sine', mtof(this.chordNote(4, Math.floor(Math.random() * 4))), t, 0.25, g);
     g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     void x;
@@ -432,7 +498,7 @@ export class Audio {
   freeze() {
     if (!this.ok('freeze', 0.2)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 12;
     bp.frequency.setValueAtTime(6000, t); bp.frequency.exponentialRampToValueAtTime(900, t + 0.5);
     bp.connect(g);
@@ -452,7 +518,7 @@ export class Audio {
     if (!this.ok('drop', 0.3)) return;
     const ctx = this.ctx, t = ctx.currentTime;
     this.thump(t, 55, 0.6);
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300; lp.connect(g);
     const [root] = this.chord();
     this.osc('sawtooth', mtof(root - 12), t, 0.8, lp);
@@ -463,7 +529,7 @@ export class Audio {
   execute() {
     if (!this.ok('exec', 0.08)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const o = this.osc('square', 200, t, 0.15, g);
     for (let i = 0; i < 6; i++) o.frequency.setValueAtTime(200 + Math.random() * 1800, t + i * 0.02);
     g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
@@ -472,7 +538,7 @@ export class Audio {
   blackout() {
     if (!this.ok('blackout', 0.3)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const o = this.osc('sawtooth', 1200, t, 0.7, g);
     o.frequency.exponentialRampToValueAtTime(40, t + 0.6);
     g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
@@ -506,7 +572,7 @@ export class Audio {
   tap() {
     if (!this.ok('tap', 0.03)) return;
     const t = this.ctx.currentTime;
-    const g = this.ctx.createGain(); g.connect(this.sfx);
+    const g = this.ctx.createGain(); g.connect(this.out());
     this.osc('sine', 1800, t, 0.04, g);
     g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
   }
@@ -514,7 +580,7 @@ export class Audio {
   deny() {
     if (!this.ok('deny', 0.1)) return;
     const t = this.ctx.currentTime;
-    const g = this.ctx.createGain(); g.connect(this.sfx);
+    const g = this.ctx.createGain(); g.connect(this.out());
     this.osc('square', 140, t, 0.15, g);
     this.osc('square', 147, t, 0.15, g);
     g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
@@ -522,7 +588,7 @@ export class Audio {
 
   riser(dur) {
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 3;
     bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(7000, t + dur);
     bp.connect(g);
@@ -536,7 +602,7 @@ export class Audio {
     this.riser(0.6);
     this.thump(t + 0.6, 50, 0.5);
     if (boss) {
-      const g = ctx.createGain(); g.connect(this.sfx);
+      const g = ctx.createGain(); g.connect(this.out());
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 8;
       lp.frequency.setValueAtTime(150, t); lp.frequency.exponentialRampToValueAtTime(1600, t + 1.5); lp.frequency.exponentialRampToValueAtTime(200, t + 3);
       lp.connect(g);
@@ -563,7 +629,7 @@ export class Audio {
   leak() {
     if (!this.ok('leak', 0.25)) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     for (const f of [110, 116]) this.osc('square', f, t, 0.5, g);
     g.gain.setValueAtTime(0.12, t); g.gain.setValueAtTime(0.0, t + 0.12); g.gain.setValueAtTime(0.12, t + 0.2); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
   }
@@ -581,7 +647,7 @@ export class Audio {
   orbital() {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
-    const g = ctx.createGain(); g.connect(this.sfx);
+    const g = ctx.createGain(); g.connect(this.out());
     const o = this.osc('sine', 300, t, 0.35, g);
     o.frequency.exponentialRampToValueAtTime(2400, t + 0.15);
     g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
@@ -626,9 +692,38 @@ export class Audio {
     g.gain.exponentialRampToValueAtTime(0.5, t + 0.03);
     g.gain.exponentialRampToValueAtTime(0.15, t + 0.4);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
-    n.connect(f); f.connect(g); g.connect(this.sfx);
+    n.connect(f); f.connect(g); g.connect(this.out());
     n.start(t, Math.random() * 0.5, 2.7);
     this.thump(t + 0.05, 32, 0.5);
+  }
+
+  enrage() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    this.thump(t, 38, 0.9);
+    const g = ctx.createGain(); g.connect(this.sfx);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 10;
+    lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(140, t + 1.4); lp.connect(g);
+    for (const m of [38, 39, 45]) for (const d of [-14, 14]) this.osc('sawtooth', mtof(m), t, 1.6, lp).detune.value = d;
+    g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+    const r = ctx.createGain(); r.gain.value = 0.7; g.connect(r).connect(this.revSend);
+    this.crash(t);
+  }
+
+  ult(kind) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.riser(0.25);
+    const [root, iv] = this.chord();
+    for (let i = 0; i < 6; i++) this.pluck(root + 24 + iv[i % 4] + Math.floor(i / 4) * 12 + (kind % 2) * 12, t + 0.2 + i * 0.025, 0.07, 'sawtooth', 0.5, true);
+    this.thump(t + 0.22, 55, 0.6);
+  }
+
+  perfect(n) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.4;
+    const k = Math.min(n, 10);
+    for (let i = 0; i < 3 + Math.floor(k / 3); i++) this.pluck(81 + PENTA[i % 5] + Math.floor(i / 5) * 12, t + i * 0.05, 0.05, 'sine', 0.5, true);
   }
 
   achievement() {

@@ -139,6 +139,19 @@ Balance fixes found on the way: Amp knockback now has diminishing returns per en
 
 Bugs found and fixed on the way: long menu screens could scroll out of reach; knockback and Singularity drag could still pin a wave forever (both now share a geometric knockback budget).
 
+## Round four
+
+1. **OVERCHARGE ultimates.** Every max-level tower gets an active ability in its sheet: ×2.5 fire rate and ×1.5 damage for 6 s, 40 s cooldown. Crown ring, sky beam and shimmering range ring while live. Bots fire them on bosses; balance unchanged.
+2. **Boss phase two.** Bosses enrage at 50% HP: +15% speed, escorts every 0.7× as often, red-hot tint, spike rings, a stinger and a PHASE 2 banner.
+3. **Perfect-wave streak.** Each leak-free clear raises a streak worth +6% of the clear bonus per step (cap 10). Callout, chime and an achievement (FLAWLESS); the streak survives save/resume (snapshot v3, v1/v2 still load).
+4. **Endless milestones.** Every 10 waves past 40 pays bonus shards with a banner; new LAST NEON STANDING achievement at 60.
+5. **Pinch-zoom and pan.** Two-finger pinch (wheel on desktop) zooms up to 2.6× around the fingers; one-finger drag pans while zoomed; it snaps back near 1×, double-click or `0` resets.
+6. **Drag-to-place.** Drag a tower straight up off the bar onto the board; the ghost floats above the finger so it is never hidden, release builds. Tap-to-place still works.
+7. **Holographic construction.** Builds and upgrades run a rising wireframe scan frame and plane in the tower's colour (taller for ultimates).
+8. **Build-reactive music.** Each tower type on the board adds its own layer: Pulse chirps, Rail sub stabs, Tesla crackle, Mortar tom fills, Cryo glass bells, Amp pumping swell.
+9. **Stereo SFX.** Positional sounds are panned by where they happen on screen (7 shared StereoPanner buses), so a fight on the left sounds on the left.
+10. **Custom runs and lifetime stats.** Pick a sector and stack the daily mutators for a bigger shard multiplier (each shows its bonus). The achievements screen now opens with lifetime stats: runs, play time, kills, bosses, waves, towers, overcharges, best wave/combo/streak, shards earned.
+
 ## Tech
 
 * `src/` Rust simulation compiled to `wasm32-unknown-unknown` with no

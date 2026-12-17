@@ -319,3 +319,31 @@ h2 { margin: 0; font-weight: 900; font-style: italic; letter-spacing: 3px; font-
   #controls { left: 50%; transform: translateX(-50%); width: 560px; }
   #sheet { left: auto; right: 16px; bottom: 16px; width: 400px; border-radius: 16px; border: 1px solid var(--c, var(--line)); }
 }
+
+/* ---- v4: overcharge, custom runs, lifetime stats, drag-to-place ---- */
+.ultbtn {
+  position: relative; width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; overflow: hidden;
+  font-family: var(--mono); font-size: 13px; letter-spacing: 2px; color: #fff;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--c); opacity: 0.75;
+}
+.ultbtn::before { content: ''; position: absolute; inset: 0; width: var(--p, 0%); background: var(--c); opacity: 0.22; transition: width .25s linear; }
+.ultbtn.ready { opacity: 1; box-shadow: 0 0 18px var(--c), inset 0 0 12px var(--c); animation: ultpulse 1s ease-in-out infinite; }
+.ultbtn.live { opacity: 1; background: var(--c); color: #05010a; text-shadow: none; }
+@keyframes ultpulse { 50% { box-shadow: 0 0 30px var(--c), inset 0 0 20px var(--c); } }
+.sector.custom { border-color: #9a6bff; box-shadow: 0 0 14px rgba(154,107,255,0.3); }
+.sector.custom .sn { color: #c9b0ff; }
+#cu-sectors { flex-wrap: wrap; }
+#cu-sectors button { font-size: 10px; padding: 8px 6px; }
+#cu-sectors button:disabled { opacity: 0.35; }
+#cu-mods { display: flex; flex-direction: column; gap: 8px; width: min(420px, 92vw); }
+.mutator { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); opacity: 0.6; }
+.mutator b { display: block; font-size: 13px; letter-spacing: 1px; }
+.mutator small { display: block; opacity: 0.75; font-size: 11px; margin-top: 2px; }
+.mutator span { font-family: var(--mono); color: #29e8ff; }
+.mutator.on { opacity: 1; border-color: #9a6bff; box-shadow: 0 0 14px rgba(154,107,255,0.5); }
+#cu-go { width: min(420px, 92vw); }
+#lifestats { width: min(420px, 92vw); margin-bottom: 6px; }
+.lgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.lgrid .st small { font-size: 9px; letter-spacing: 1px; opacity: 0.65; display: block; }
+.lgrid .st b { font-size: 15px; }
+.tbtn { touch-action: none; }

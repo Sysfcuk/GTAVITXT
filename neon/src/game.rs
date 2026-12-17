@@ -28,6 +28,12 @@ pub const EV_LEVELUP: f32 = 24.0; // tower idx, stars
 pub const EV_BOSSDEAD: f32 = 25.0; // x, z, kind
 pub const EV_DMG: f32 = 26.0; // x, z, amount, style
 pub const EV_SYNERGY: f32 = 27.0; // x, z, type (0 shatter, 1 superconduct, 2 overload)
+pub const EV_ENRAGE: f32 = 28.0; // x, z, boss kind
+pub const EV_ULT: f32 = 29.0; // tower idx, x, z, kind
+
+/// Max-level tower ultimate: OVERCHARGE.
+pub const ULT_TIME: f32 = 6.0;
+pub const ULT_CD: f32 = 40.0;
 
 pub const ST_BUILD: u8 = 0;
 pub const ST_WAVE: u8 = 1;
@@ -126,6 +132,7 @@ pub struct Enemy {
     pub syn_t: f32,
     pub knocks: f32,
     pub elite: u8, // 0 none, 1 haste, 2 armored, 3 regen, 4 shielded
+    pub enraged: bool,
 }
 
 #[derive(Clone, Default)]
@@ -154,6 +161,8 @@ pub struct Tower {
     pub stars: u32,
     pub oc: u32,
     pub fresh: bool, // built or upgraded since the last wave started: full refund
+    pub ult_t: f32,
+    pub ult_cd: f32,
     pub st: Stats,
 }
 
@@ -297,9 +306,12 @@ pub struct Game {
     pub aug: [u32; AUG_COUNT],
     pub mark_uid: u32,
     pub elites: u32,
+    pub streak: u32,
+    pub best_streak: u32,
+    pub wave_leaked: bool,
 }
 
-pub const SNAP_VERSION: f32 = 2.0;
+pub const SNAP_VERSION: f32 = 3.0;
 pub const SNAP_HEAD: usize = 20;
 /// Run augments (roguelite picks every 5 waves). Index = id; see AUG_* uses.
 pub const AUG_COUNT: usize = 18;
@@ -431,6 +443,9 @@ impl Game {
             aug: [0; AUG_COUNT],
             mark_uid: 0,
             elites: 0,
+            streak: 0,
+            best_streak: 0,
+            wave_leaked: false,
         }
     }
 
@@ -703,12 +718,14 @@ impl Game {
         for a in self.aug.iter() {
             v.push(*a as f32);
         }
+        v.push(self.streak as f32);
+        v.push(self.best_streak as f32);
         v
     }
 
     /// Apply a snapshot to a freshly created game on the same map.
     pub fn restore(&mut self, s: &[f32]) -> bool {
-        if s.len() < SNAP_HEAD || (s[0] != SNAP_VERSION && s[0] != 1.0) || s[1] as usize != self.map {
+        if s.len() < SNAP_HEAD || (s[0] != SNAP_VERSION && s[0] != 1.0 && s[0] != 2.0) || s[1] as usize != self.map {
             return false;
         }
         let n = s[15] as usize;
@@ -761,6 +778,10 @@ impl Game {
             for k in 0..AUG_COUNT {
                 self.aug[k] = s[ao + k] as u32;
             }
+            if s[0] >= 3.0 && s.len() >= ao + AUG_COUNT + 2 {
+                self.streak = s[ao + AUG_COUNT] as u32;
+                self.best_streak = s[ao + AUG_COUNT + 1] as u32;
+            }
         }
         self.buffs_dirty = true;
         true
@@ -800,6 +821,7 @@ impl Game {
             self.spawns.push(Spawn { t: t0 + t, kind, path, hpm, wave: w });
         }
         self.state = ST_WAVE;
+        self.wave_leaked = false;
         self.ev(EV_WAVE, w as f32, boss, 0.0, 0.0, 0.0);
         true
     }
@@ -1139,12 +1161,14 @@ impl Game {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 1.5 } else { 1.0 };
         let ka = if (t.kind as usize) < 4 { 1.0 + 0.25 * self.aug[AUG_KIND_DMG[t.kind as usize]] as f32 } else { 1.0 };
-        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od * (1.0 + 0.3 * t.oc as f32) * ka
+        let ult = if t.ult_t > 0.0 { 1.5 } else { 1.0 };
+        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od * (1.0 + 0.3 * t.oc as f32) * ka * ult
     }
     pub fn rate_mult(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 2.0 } else { 1.0 };
-        (1.0 + t.buff_rate) * od * (1.0 + t.ramp) * (1.0 + 0.05 * t.oc as f32) * (1.0 + 0.08 * self.aug[AUG_RATE] as f32)
+        let ult = if t.ult_t > 0.0 { 2.5 } else { 1.0 };
+        (1.0 + t.buff_rate) * od * (1.0 + t.ramp) * (1.0 + 0.05 * t.oc as f32) * (1.0 + 0.08 * self.aug[AUG_RATE] as f32) * ult
     }
     pub fn range_of(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
@@ -1156,6 +1180,27 @@ impl Game {
     }
 
     // ------------------------------------------------------------ abilities
+    /// OVERCHARGE: a max-level tower fires ×2.5 faster for ×1.5 damage for ULT_TIME.
+    pub fn ultimate(&mut self, ti: usize) -> bool {
+        if ti >= self.towers.len() || self.state >= ST_OVER {
+            return false;
+        }
+        let t = &self.towers[ti];
+        if t.level < MAX_LEVEL || t.ult_t > 0.0 || t.ult_cd > 0.0 {
+            return false;
+        }
+        let (x, z, k) = (t.x, t.z, t.kind);
+        let t = &mut self.towers[ti];
+        t.ult_t = ULT_TIME;
+        t.ult_cd = ULT_CD;
+        let c = TOWER_COLOR[k as usize];
+        self.ring(x, z, 0.2, 3.0, 0.4, c, 0.8, 0);
+        self.ring(x, z, 0.2, 1.6, 1.2, [1.0, 1.0, 1.0], 0.5, 0);
+        self.burst(x, 1.0, z, 60, 5.0, c, 0.9, 0.08, 1);
+        self.ev(EV_ULT, ti as f32, x, z, k as f32, 0.0);
+        true
+    }
+
     pub fn overdrive(&mut self) -> bool {
         if self.od_meter < OD_MAX || self.od_t > 0.0 || self.state >= ST_OVER {
             return false;
@@ -1303,11 +1348,18 @@ impl Game {
             for t in &self.towers {
                 income += t.st.income;
             }
-            let got = bonus + interest + income;
+            if self.wave_leaked {
+                self.streak = 0;
+            } else {
+                self.streak += 1;
+                self.best_streak = self.best_streak.max(self.streak);
+            }
+            let perfect = if self.wave_leaked { 0.0 } else { (bonus * 0.06 * self.streak.min(10) as f32).round() };
+            let got = bonus + perfect + interest + income;
             self.credits += got;
             self.earned += got;
             self.state = ST_BUILD;
-            self.ev(EV_CLEAR, w as f32, bonus, interest, income, 0.0);
+            self.ev(EV_CLEAR, w as f32, bonus + perfect, interest, income, if self.wave_leaked { 0.0 } else { self.streak as f32 });
             if w >= WIN_WAVE && !self.endless {
                 self.state = ST_VICTORY;
                 self.endless = true;
@@ -1334,6 +1386,7 @@ impl Game {
         }
         let mut heals: Vec<(f32, f32)> = Vec::new();
         let mut boss_spawns: Vec<(u8, u8, f32, f32, u32, u32)> = Vec::new();
+        let mut enrages: Vec<(f32, f32, u8)> = Vec::new();
         for i in 0..self.enemies.len() {
             if !self.enemies[i].alive {
                 continue;
@@ -1360,7 +1413,12 @@ impl Game {
                 }
             }
             let boss = is_boss(e.kind);
-            let mut v = e.speed * (1.0 - e.slow * if boss { 0.5 } else { 1.0 });
+            if boss && !e.enraged && e.hp < e.max_hp * 0.5 {
+                e.enraged = true;
+                e.ability_t = 0.0;
+                enrages.push((e.x, e.z, e.kind));
+            }
+            let mut v = e.speed * (1.0 - e.slow * if boss { 0.5 } else { 1.0 }) * if e.enraged { 1.15 } else { 1.0 };
             if e.stun_t > 0.0 {
                 e.stun_t -= dt * if boss { 2.5 } else { 1.0 };
                 v = 0.0;
@@ -1381,7 +1439,7 @@ impl Game {
                         TITAN => (SHIELD, 2, 4.0),
                         _ => (PHANTOM, 4, 3.0),
                     };
-                    e.ability_t = per;
+                    e.ability_t = per * if e.enraged { 0.7 } else { 1.0 };
                     boss_spawns.push((k, e.path, e.dist, e.hpm, e.wave, n));
                 }
             }
@@ -1395,6 +1453,7 @@ impl Game {
                     self.boss_alive = self.boss_alive.saturating_sub(1);
                 }
                 self.leaked += 1;
+                self.wave_leaked = true;
                 self.lives -= lost;
                 let (x, z) = (e.x, e.z);
                 self.ring(x, z, 0.2, 2.5, 0.2, [1.0, 0.1, 0.2], 0.6, 0);
@@ -1413,6 +1472,13 @@ impl Game {
                 continue;
             }
             self.update_pos(i);
+        }
+        for (x, z, k) in enrages {
+            self.ring(x, z, 0.3, 6.0, 0.3, [1.0, 0.1, 0.25], 1.2, 0);
+            self.ring(x, z, 0.3, 3.5, 0.6, [1.0, 0.5, 0.1], 0.8, 0);
+            self.burst(x, 0.8, z, 120, 7.0, [1.0, 0.15, 0.3], 1.2, 0.1, 1);
+            self.ev(EV_ENRAGE, x, z, k as f32, 0.0, 0.0);
+            self.ev(EV_SHOCK, x, z, 1.0, 0.0, 0.0);
         }
         for (k, p, d, h, w, n) in boss_spawns {
             for j in 0..n {
@@ -1440,6 +1506,11 @@ impl Game {
             let (kind, x, z, st, prio, branch, level) = {
                 let t = &mut self.towers[ti];
                 t.flash = (t.flash - dt * 5.0).max(0.0);
+                if t.ult_t > 0.0 {
+                    t.ult_t -= dt;
+                } else if t.ult_cd > 0.0 {
+                    t.ult_cd = (t.ult_cd - dt).max(0.0);
+                }
                 (t.kind, t.x, t.z, t.st, t.priority, t.branch, t.level)
             };
             let range = self.range_of(ti);
