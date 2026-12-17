@@ -611,6 +611,26 @@ export class Audio {
     this.pluck(base + 7, t + 0.035, 0.03, 'sine', 0.35, true);
   }
 
+  thunder() {
+    if (!this.ok('thunder', 0.5)) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const n = ctx.createBufferSource();
+    n.buffer = this.noiseBuf;
+    n.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(1800, t);
+    f.frequency.exponentialRampToValueAtTime(90, t + 2.2);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.15, t + 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+    n.connect(f); f.connect(g); g.connect(this.sfx);
+    n.start(t, Math.random() * 0.5, 2.7);
+    this.thump(t + 0.05, 32, 0.5);
+  }
+
   achievement() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

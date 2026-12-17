@@ -125,6 +125,7 @@ pub struct Enemy {
     pub hpm: f32,
     pub syn_t: f32,
     pub knocks: f32,
+    pub elite: u8, // 0 none, 1 haste, 2 armored, 3 regen, 4 shielded
 }
 
 #[derive(Clone, Default)]
@@ -152,6 +153,7 @@ pub struct Tower {
     pub timer2: f32,
     pub stars: u32,
     pub oc: u32,
+    pub fresh: bool, // built or upgraded since the last wave started: full refund
     pub st: Stats,
 }
 
@@ -291,11 +293,31 @@ pub struct Game {
     pub max_parts: usize,
     pub mod_speed: f32,
     pub mod_reward: f32,
-    pub syn: [u32; 3],
+    pub syn: [u32; 4],
+    pub aug: [u32; AUG_COUNT],
+    pub mark_uid: u32,
+    pub elites: u32,
 }
 
-pub const SNAP_VERSION: f32 = 1.0;
+pub const SNAP_VERSION: f32 = 2.0;
 pub const SNAP_HEAD: usize = 20;
+/// Run augments (roguelite picks every 5 waves). Index = id; see AUG_* uses.
+pub const AUG_COUNT: usize = 18;
+pub const AUG_KIND_DMG: [usize; 4] = [0, 1, 2, 3]; // pulse, rail, tesla, mortar +40% damage
+pub const AUG_CRYO_RANGE: usize = 4;
+pub const AUG_AMP_RANGE: usize = 5;
+pub const AUG_RATE: usize = 6;
+pub const AUG_RANGE: usize = 7;
+pub const AUG_CASH: usize = 8;
+pub const AUG_INTEREST: usize = 9;
+pub const AUG_LIVES: usize = 10;
+pub const AUG_CATALYST: usize = 11;
+pub const AUG_BOUNTY: usize = 12;
+pub const AUG_ORBITAL: usize = 13;
+pub const AUG_OD: usize = 14;
+pub const AUG_DISCOUNT: usize = 15;
+pub const AUG_CRIT: usize = 16;
+pub const AUG_VETERAN: usize = 17;
 pub const SNAP_TOWER: usize = 11;
 
 pub const OD_MAX: f32 = 1000.0;
@@ -309,6 +331,8 @@ fn dist2(ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
 pub fn hp_mult(w: u32) -> f32 {
     let x = (w.max(1) - 1) as f32;
     let mut m = 1.0 + 0.12 * x + 0.008 * x * x + 0.0003 * x * x * x;
+    // run augments add power every 5 waves; the machines keep pace
+    m *= 1.0 + 0.025 * (w as f32 - 10.0).max(0.0);
     if w > WIN_WAVE {
         m *= 1.09f32.powf((w - WIN_WAVE) as f32);
     }
@@ -403,7 +427,10 @@ impl Game {
             max_parts: 5000,
             mod_speed: 1.0,
             mod_reward: 1.0,
-            syn: [0; 3],
+            syn: [0; 4],
+            aug: [0; AUG_COUNT],
+            mark_uid: 0,
+            elites: 0,
         }
     }
 
@@ -450,18 +477,82 @@ impl Game {
 
     // ------------------------------------------------------------ economy
     pub fn build_cost(&self, kind: u8) -> f32 {
-        (BASE_COST[kind as usize] * self.perks.cost_mult).round()
+        (BASE_COST[kind as usize] * self.perks.cost_mult * self.discount()).round()
     }
     pub fn upgrade_cost(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         if t.level >= MAX_LEVEL {
             // overclock: endless upgrades past the ultimate
-            return (BASE_COST[t.kind as usize] * UP_MULT[6] * 0.6 * 1.45f32.powi(t.oc as i32) * self.perks.cost_mult).round();
+            return (BASE_COST[t.kind as usize] * UP_MULT[6] * 0.6 * 1.45f32.powi(t.oc as i32) * self.perks.cost_mult * self.discount()).round();
         }
-        (BASE_COST[t.kind as usize] * UP_MULT[(t.level + 1) as usize] * self.perks.cost_mult).round()
+        (BASE_COST[t.kind as usize] * UP_MULT[(t.level + 1) as usize] * self.perks.cost_mult * self.discount()).round()
+    }
+    fn discount(&self) -> f32 {
+        0.93f32.powi(self.aug[AUG_DISCOUNT] as i32)
+    }
+    pub fn od_time(&self) -> f32 {
+        OD_TIME + 3.0 * self.aug[AUG_OD] as f32
+    }
+    pub fn orbital_cd_max(&self) -> f32 {
+        ORBITAL_CD * self.perks.orbital_cd * 0.7f32.powi(self.aug[AUG_ORBITAL] as i32)
+    }
+
+    /// Apply a run augment (stackable).
+    pub fn augment(&mut self, id: usize) -> bool {
+        if id >= AUG_COUNT || self.state == ST_OVER {
+            return false;
+        }
+        self.aug[id] += 1;
+        match id {
+            AUG_CASH => {
+                let c = 300.0 + 40.0 * self.wave as f32;
+                self.credits += c;
+                self.earned += c;
+            }
+            AUG_LIVES => {
+                self.lives += 5;
+                self.max_lives += 5;
+            }
+            _ => {}
+        }
+        self.buffs_dirty = true;
+        let core = *self.paths[0].pts.last().unwrap();
+        self.ring(core[0], core[1], 0.3, 9.0, 0.25, [1.0, 0.8, 0.3], 1.0, 0);
+        self.ev(EV_SHOCK, core[0], core[1], 1.0, 0.0, 0.0);
+        true
+    }
+
+    /// Focus fire: mark the enemy nearest (x, z). Tapping the marked one clears it.
+    pub fn mark_at(&mut self, x: f32, z: f32) -> bool {
+        let mut best = None;
+        let mut bd = 0.75f32 * 0.75;
+        for (i, e) in self.enemies.iter().enumerate() {
+            if !self.visible(e) {
+                continue;
+            }
+            let d = dist2(x, z, e.x, e.z);
+            if d < bd {
+                bd = d;
+                best = Some(i);
+            }
+        }
+        match best {
+            Some(i) => {
+                let uid = self.enemies[i].uid;
+                self.mark_uid = if self.mark_uid == uid { 0 } else { uid };
+                true
+            }
+            None => false,
+        }
+    }
+    pub fn marked(&self) -> Option<usize> {
+        if self.mark_uid == 0 {
+            return None;
+        }
+        self.enemies.iter().position(|e| e.alive && e.uid == self.mark_uid)
     }
     pub fn sell_value(&self, ti: usize) -> f32 {
-        let f = if self.state == ST_BUILD && self.wave == 0 { 1.0 } else { 0.7 };
+        let f = if (self.state == ST_BUILD && self.wave == 0) || self.towers[ti].fresh { 1.0 } else { 0.7 };
         (self.towers[ti].invested * f).floor()
     }
 
@@ -501,6 +592,7 @@ impl Game {
             x,
             z,
             invested: cost,
+            fresh: !self.wave_active(),
             aim: -1.5708,
             st: stats(kind, 1, 0),
             ..Default::default()
@@ -600,18 +692,23 @@ impl Game {
             self.leaked as f32, self.earned, (self.rng.0 & 0xffff) as f32, (self.rng.0 >> 16) as f32,
             self.towers.len() as f32, self.time, self.syn[0] as f32, self.syn[1] as f32, self.syn[2] as f32,
         ];
+        let towers_start = v.len();
+        let _ = towers_start;
         for t in &self.towers {
             v.extend_from_slice(&[
                 t.kind as f32, t.level as f32, t.branch as f32, t.cx as f32, t.cz as f32, t.kills as f32,
                 t.dealt, t.invested, t.priority as f32, t.stars as f32, t.oc as f32,
             ]);
         }
+        for a in self.aug.iter() {
+            v.push(*a as f32);
+        }
         v
     }
 
     /// Apply a snapshot to a freshly created game on the same map.
     pub fn restore(&mut self, s: &[f32]) -> bool {
-        if s.len() < SNAP_HEAD || s[0] != SNAP_VERSION || s[1] as usize != self.map {
+        if s.len() < SNAP_HEAD || (s[0] != SNAP_VERSION && s[0] != 1.0) || s[1] as usize != self.map {
             return false;
         }
         let n = s[15] as usize;
@@ -631,7 +728,7 @@ impl Game {
         self.earned = s[12];
         self.rng = Rng(((s[13] as u32) | ((s[14] as u32) << 16)).max(1));
         self.time = s[16];
-        self.syn = [s[17] as u32, s[18] as u32, s[19] as u32];
+        self.syn = [s[17] as u32, s[18] as u32, s[19] as u32, 0];
         self.state = ST_BUILD;
         for k in 0..n {
             let o = SNAP_HEAD + k * SNAP_TOWER;
@@ -659,6 +756,12 @@ impl Game {
                 ..Default::default()
             });
         }
+        let ao = SNAP_HEAD + n * SNAP_TOWER;
+        if s[0] >= 2.0 && s.len() >= ao + AUG_COUNT {
+            for k in 0..AUG_COUNT {
+                self.aug[k] = s[ao + k] as u32;
+            }
+        }
         self.buffs_dirty = true;
         true
     }
@@ -681,6 +784,9 @@ impl Game {
             self.credits += bonus;
             self.earned += bonus;
         }
+        for t in self.towers.iter_mut() {
+            t.fresh = false;
+        }
         self.wave += 1;
         let w = self.wave;
         let list = crate::waves::gen_wave(w, self.paths.len() as u32, self.map as u32);
@@ -702,7 +808,25 @@ impl Game {
         let d = ENEMIES[kind as usize];
         let path = (path as usize).min(self.paths.len() - 1) as u8;
         let lat = if is_boss(kind) { 0.0 } else { self.rng.r(-0.2, 0.2) };
-        let armor = if d.armor > 0.0 { d.armor * (1.0 + wave as f32 * 0.04) } else { 0.0 };
+        let mut armor = if d.armor > 0.0 { d.armor * (1.0 + wave as f32 * 0.04) } else { 0.0 };
+        // elites: from wave 15 some machines roll a trait, more hp and triple pay
+        let mut elite = 0u8;
+        let mut hpm = hpm;
+        let mut speed_m = 1.0;
+        if wave >= 15 && !is_boss(kind) && kind != DRONE {
+            let p = ((wave as f32 - 14.0) * 0.012).min(0.22);
+            if self.rng.f() < p {
+                elite = 1 + self.rng.i(4) as u8;
+                hpm *= 2.2;
+                match elite {
+                    1 => speed_m = 1.4,
+                    2 => armor += 8.0 + wave as f32 * 0.6,
+                    _ => {}
+                }
+                self.elites += 1;
+            }
+        }
+        let shield0 = if elite == 4 { d.hp * hpm * 0.5 } else { 0.0 };
         let e = Enemy {
             uid: self.next_uid,
             alive: true,
@@ -711,11 +835,12 @@ impl Game {
             dist,
             hp: d.hp * hpm,
             max_hp: d.hp * hpm,
-            shield: d.shield * hpm,
-            max_shield: d.shield * hpm,
+            shield: d.shield * hpm + shield0,
+            max_shield: d.shield * hpm + shield0,
             armor,
-            speed: d.speed * (1.0 + (wave as f32 * 0.004).min(0.25)) * self.mod_speed,
-            reward: d.reward,
+            speed: d.speed * (1.0 + (wave as f32 * 0.004).min(0.25)) * self.mod_speed * speed_m,
+            elite,
+            reward: d.reward * if elite > 0 { 1.5 } else { 1.0 },
             lat,
             rot: self.rng.r(0.0, 6.28),
             wave,
@@ -768,6 +893,16 @@ impl Game {
             syn = 2;
             sm = 1.4;
         }
+        if sm > 1.0 {
+            sm = 1.0 + (sm - 1.0) * (1.0 + 0.5 * self.aug[AUG_CATALYST] as f32);
+        }
+        if src_kind >= 0 && self.aug[AUG_CRIT] > 0 && self.rng.f() < 0.05 * self.aug[AUG_CRIT] as f32 {
+            sm *= 3.0;
+            if syn < 0 {
+                syn = 3;
+            }
+        }
+        let e = &mut self.enemies[i];
         let dmg = dmg * sm;
         let mut show_syn = false;
         if syn >= 0 && e.syn_t <= 0.0 {
@@ -806,7 +941,7 @@ impl Game {
         if syn >= 0 {
             self.syn[syn as usize] += 1;
             if show_syn {
-                let c = [[0.6, 1.0, 1.0], [0.7, 0.6, 1.0], [0.4, 1.0, 1.0]][syn as usize];
+                let c = [[0.6, 1.0, 1.0], [0.7, 0.6, 1.0], [0.4, 1.0, 1.0], [1.0, 0.85, 0.3]][syn as usize];
                 self.burst(ex, 0.5, ez, 14, 3.5, c, 0.5, 0.06, if syn == 0 { 3 } else { 1 });
                 self.ev(EV_SYNERGY, ex, ez, syn as f32, 0.0, 0.0);
             }
@@ -824,6 +959,9 @@ impl Game {
     fn kill(&mut self, i: usize, src: i32) {
         let e = self.enemies[i].clone();
         self.enemies[i].alive = false;
+        if e.uid == self.mark_uid {
+            self.mark_uid = 0;
+        }
         self.free_slots.push(i);
         self.alive -= 1;
         self.kills += 1;
@@ -837,11 +975,11 @@ impl Game {
             self.best_combo = self.combo;
         }
         let cm = 1.0 + (self.combo.min(200) as f32) / 400.0;
-        let reward = (e.reward * cm * (1.0 + e.wave as f32 * 0.005) * self.mod_reward).round();
+        let reward = (e.reward * cm * (1.0 + e.wave as f32 * 0.005) * self.mod_reward * (1.0 + 0.1 * self.aug[AUG_BOUNTY] as f32)).round();
         self.credits += reward;
         self.earned += reward;
         if self.od_t <= 0.0 {
-            self.od_meter = (self.od_meter + (e.reward * 0.8 + 2.0) * self.perks.od_charge).min(OD_MAX);
+            self.od_meter = (self.od_meter + (e.reward * 0.8 + 2.0) * self.perks.od_charge * (1.0 + 0.4 * self.aug[AUG_OD] as f32)).min(OD_MAX);
         }
         if matches!(self.combo, 10 | 25 | 50 | 100 | 200 | 350 | 500 | 750 | 1000) || (self.combo > 1000 && self.combo % 500 == 0) {
             self.ev(EV_COMBO, self.combo as f32, 0.0, 0.0, 0.0, 0.0);
@@ -849,7 +987,8 @@ impl Game {
         if src >= 0 && (src as usize) < self.towers.len() {
             let t = &mut self.towers[src as usize];
             t.kills += 1;
-            let stars = match t.kills {
+            let k = t.kills * (1 + self.aug[AUG_VETERAN]);
+            let stars = match k {
                 0..=39 => 0,
                 40..=199 => 1,
                 200..=799 => 2,
@@ -921,6 +1060,14 @@ impl Game {
             }
         }
         out.extend(best.iter().map(|b| b.1));
+        if let Some(m) = self.marked() {
+            let e = &self.enemies[m];
+            if self.visible(e) && dist2(x, z, e.x, e.z) <= r2 {
+                out.retain(|&i| i != m);
+                out.insert(0, m);
+                out.truncate(n.max(1));
+            }
+        }
     }
 
     fn nearest_excluding(&self, x: f32, z: f32, range: f32, exclude: &[usize]) -> Option<usize> {
@@ -971,7 +1118,7 @@ impl Game {
                     kinds[o.kind as usize] = true;
                 }
                 if o.kind == AMP && kind != AMP {
-                    let r = o.st.range + 0.01;
+                    let r = o.st.range * (1.0 + 0.2 * self.aug[AUG_AMP_RANGE] as f32) + 0.01;
                     if dist2(x, z, o.x, o.z) <= r * r {
                         let m = if o.st.special > 0.0 && o.branch == 2 { 1.0 } else { 0.0 };
                         br = br.max(o.st.buff_rate * (1.0 + m * 0.0));
@@ -991,16 +1138,21 @@ impl Game {
     pub fn dmg_mult(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 1.5 } else { 1.0 };
-        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od * (1.0 + 0.3 * t.oc as f32)
+        let ka = if (t.kind as usize) < 4 { 1.0 + 0.25 * self.aug[AUG_KIND_DMG[t.kind as usize]] as f32 } else { 1.0 };
+        (1.0 + t.buff_dmg) * (1.0 + 0.06 * t.reso as f32) * (1.0 + 0.1 * t.stars as f32) * od * (1.0 + 0.3 * t.oc as f32) * ka
     }
     pub fn rate_mult(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
         let od = if self.od_t > 0.0 { 2.0 } else { 1.0 };
-        (1.0 + t.buff_rate) * od * (1.0 + t.ramp) * (1.0 + 0.05 * t.oc as f32)
+        (1.0 + t.buff_rate) * od * (1.0 + t.ramp) * (1.0 + 0.05 * t.oc as f32) * (1.0 + 0.08 * self.aug[AUG_RATE] as f32)
     }
     pub fn range_of(&self, ti: usize) -> f32 {
         let t = &self.towers[ti];
-        t.st.range + t.buff_range
+        let mut m = 1.0 + 0.06 * self.aug[AUG_RANGE] as f32;
+        if t.kind == CRYO {
+            m += 0.2 * self.aug[AUG_CRYO_RANGE] as f32;
+        }
+        t.st.range * m + t.buff_range
     }
 
     // ------------------------------------------------------------ abilities
@@ -1009,7 +1161,7 @@ impl Game {
             return false;
         }
         self.od_meter = 0.0;
-        self.od_t = OD_TIME;
+        self.od_t = self.od_time();
         for i in 0..self.towers.len() {
             let (x, z, k) = (self.towers[i].x, self.towers[i].z, self.towers[i].kind);
             self.beam([x, 0.0, z], [x, 16.0, z], TOWER_COLOR[k as usize], 0.25, 0.8, 2);
@@ -1023,8 +1175,8 @@ impl Game {
         if self.orbital_cd > 0.0 || self.state >= ST_OVER {
             return false;
         }
-        self.orbital_cd = ORBITAL_CD * self.perks.orbital_cd;
-        let dmg = 300.0 + 80.0 * self.wave as f32 + 2.0 * (self.wave * self.wave) as f32;
+        self.orbital_cd = self.orbital_cd_max();
+        let dmg = (300.0 + 80.0 * self.wave as f32 + 2.0 * (self.wave * self.wave) as f32) * (1.0 + 0.5 * self.aug[AUG_ORBITAL] as f32);
         let mut hits = Vec::new();
         self.enemies_in(x, z, 1.7, &mut hits);
         for &i in &hits {
@@ -1064,7 +1216,7 @@ impl Game {
             let c = TOWER_COLOR[AMP as usize];
             self.towers[ti].flash = 1.0;
             let wall = st.special > 0.0 && br == 1 && bar;
-            let r = if wall { 4.2 } else { st.range };
+            let r = if wall { 4.2 } else { st.range * (1.0 + 0.2 * self.aug[AUG_AMP_RANGE] as f32 + 0.06 * self.aug[AUG_RANGE] as f32) };
             let dmg = if wall { st.dmg * 3.5 } else { st.dmg } * dm;
             self.enemies_in(x, z, r, &mut hits);
             for &i in &hits {
@@ -1072,7 +1224,7 @@ impl Game {
                     let k = if wall { st.knock * 2.0 } else { st.knock };
                     // diminishing returns so a wall of amps can't pin a wave forever
                     let e = &mut self.enemies[i];
-                    let f = 1.0 / (1.0 + e.knocks * 0.35);
+                    let f = 0.8f32.powf(e.knocks);
                     e.knocks += 1.0;
                     e.dist = (e.dist - k * f).max(0.0);
                 }
@@ -1145,7 +1297,8 @@ impl Game {
         if self.state == ST_WAVE && !self.wave_active() {
             let w = self.wave;
             let bonus = (30.0 + 6.0 * w as f32).round();
-            let interest = (self.credits * (0.03 + self.perks.interest)).min(150.0 + 15.0 * w as f32).floor();
+            let ia = self.aug[AUG_INTEREST] as f32;
+            let interest = (self.credits * (0.03 + self.perks.interest + 0.02 * ia).max(0.0)).min((150.0 + 15.0 * w as f32) * (1.0 + 0.5 * ia)).floor();
             let mut income = 0.0;
             for t in &self.towers {
                 income += t.st.income;
@@ -1190,6 +1343,9 @@ impl Game {
             let d = ENEMIES[e.kind as usize];
             e.hit = (e.hit - dt * 6.0).max(0.0);
             e.syn_t -= dt;
+            if e.elite == 3 && e.hp < e.max_hp {
+                e.hp = (e.hp + e.max_hp * 0.025 * dt).min(e.max_hp);
+            }
             e.reveal_t -= dt;
             if e.slow_t > 0.0 {
                 e.slow_t -= dt;
@@ -1814,7 +1970,11 @@ impl Game {
             let tw = if a.tower >= 0 && (a.tower as usize) < self.towers.len() { a.tower } else { -1 };
             for &j in &hits {
                 if a.kind == 1 && !is_boss(self.enemies[j].kind) {
-                    self.enemies[j].dist = (self.enemies[j].dist - 0.9 * dt).max(0.0);
+                    // shares the knockback budget so overlapping holes can't pin a wave
+                    let e = &mut self.enemies[j];
+                    let f = 0.8f32.powf(e.knocks);
+                    e.knocks += dt * 0.5;
+                    e.dist = (e.dist - 0.9 * dt * f).max(0.0);
                 }
                 self.hurt(j, a.dps * dt, tw, 1.0, a.kind == 1);
             }

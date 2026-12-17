@@ -14,7 +14,7 @@ pub const ENEMY_F: usize = 12;
 pub const BEAM_F: usize = 14;
 pub const PART_F: usize = 12;
 pub const RING_F: usize = 10;
-pub const HUD_F: usize = 32;
+pub const HUD_F: usize = 40;
 pub const INFO_F: usize = 40;
 
 struct Bufs {
@@ -338,6 +338,10 @@ pub extern "C" fn render() {
         if e.amp > 0.0 {
             flags += 8.0;
         }
+        flags += 16.0 * e.elite as f32;
+        if e.uid == g.mark_uid {
+            flags += 128.0;
+        }
         let bob = ((g.time * 3.0 + e.uid as f32).sin() * 0.06) * if e.stun_t > 0.0 { 0.0 } else { 1.0 };
         b.enemies.extend_from_slice(&[
             e.x,
@@ -428,8 +432,8 @@ pub extern "C" fn render() {
     h[6] = g.combo as f32;
     h[7] = g.combo_t;
     h[8] = g.od_meter / OD_MAX;
-    h[9] = (g.od_t / OD_TIME).max(0.0);
-    h[10] = g.orbital_cd / (ORBITAL_CD * g.perks.orbital_cd);
+    h[9] = (g.od_t / g.od_time()).max(0.0);
+    h[10] = g.orbital_cd / g.orbital_cd_max();
     h[11] = wd.speed;
     h[12] = g.alive as f32;
     h[13] = g.wave_active() as i32 as f32;
@@ -448,6 +452,14 @@ pub extern "C" fn render() {
     h[28] = g.syn[0] as f32;
     h[29] = g.syn[1] as f32;
     h[30] = g.syn[2] as f32;
+    h[31] = g.syn[3] as f32;
+    h[32] = -1.0;
+    if let Some(m) = g.marked() {
+        h[32] = 1.0;
+        h[33] = g.enemies[m].x;
+        h[34] = g.enemies[m].z;
+    }
+    h[35] = g.elites as f32;
     // boss hp fraction (first boss alive)
     h[26] = 0.0;
     h[27] = -1.0;
@@ -558,4 +570,29 @@ pub extern "C" fn restore() -> i32 {
     let wd = w();
     let s = wd.bufs.snap.clone();
     wd.game.restore(&s) as i32
+}
+
+/// Apply a run augment by id (see game::AUG_*).
+#[no_mangle]
+pub extern "C" fn augment(id: u32) -> i32 {
+    w().game.augment(id as usize) as i32
+}
+
+/// How many of augment `id` this run holds.
+#[no_mangle]
+pub extern "C" fn aug_count(id: u32) -> u32 {
+    w().game.aug.get(id as usize).copied().unwrap_or(0)
+}
+
+/// Focus fire: mark the enemy nearest a tap. Returns 1 if one was in reach.
+#[no_mangle]
+pub extern "C" fn mark_at(x: f32, z: f32) -> i32 {
+    w().game.mark_at(x, z) as i32
+}
+
+/// 1 if tower `ti` would sell for its full price (built since the last wave began).
+#[no_mangle]
+pub extern "C" fn tower_fresh(ti: u32) -> i32 {
+    let g = &w().game;
+    g.towers.get(ti as usize).map_or(0, |t| t.fresh as i32)
 }

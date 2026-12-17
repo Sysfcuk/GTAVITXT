@@ -75,6 +75,7 @@
     <button id="m-play" class="big">PLAY</button>
     <button id="m-perks">UPGRADES <span id="m-shards" class="shards"></span></button>
     <button id="m-achv">ACHIEVEMENTS <span id="m-achv-n" class="shards"></span></button>
+    <button id="m-codex">CODEX</button>
     <button id="m-settings">SETTINGS</button>
     <button id="m-install" class="install hidden">⬇ INSTALL APP</button>
   </div>
@@ -111,6 +112,7 @@
 <div id="pause" class="screen hidden">
   <h2>PAUSED</h2>
   <div class="menu">
+    <div id="p-augs"></div>
     <button id="p-resume" class="big">RESUME</button>
     <button id="p-restart">RESTART SECTOR</button>
     <button id="p-settings">SETTINGS</button>
@@ -125,6 +127,7 @@
   <div class="menu">
     <button id="o-continue" class="big hidden">ENDLESS MODE ▸</button>
     <button id="o-retry" class="big">RETRY</button>
+    <button id="o-share">⇪ SHARE RUN CARD</button>
     <button id="o-menu">MENU</button>
   </div>
 </div>
@@ -133,6 +136,18 @@
   <h2>ACHIEVEMENTS</h2>
   <div class="shard-total" id="achv-sum"></div>
   <div id="achv-list"></div>
+  <button class="back">◂ BACK</button>
+</div>
+
+<div id="aug" class="hidden">
+  <div class="aug-title">AUGMENT<small>CHOOSE ONE · LASTS THE WHOLE RUN</small></div>
+  <div id="aug-cards"></div>
+</div>
+
+<div id="codex" class="screen hidden">
+  <h2>CODEX</h2>
+  <div class="tabs"><button data-tab="towers">TOWERS</button><button data-tab="machines">MACHINES</button><button data-tab="combos">COMBOS</button><button data-tab="augments">AUGMENTS</button></div>
+  <div id="codex-list"></div>
   <button class="back">◂ BACK</button>
 </div>
 

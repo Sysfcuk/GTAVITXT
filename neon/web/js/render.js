@@ -10,6 +10,8 @@ import { MESHES } from './meshes.js';
 const TOWER_COLOR = [
   [0.15, 0.95, 1.0], [1.0, 0.15, 0.55], [0.55, 0.45, 1.0], [1.0, 0.45, 0.08], [0.55, 1.0, 0.95], [1.0, 0.8, 0.2],
 ];
+const ENEMY_SIZE = [0.30, 0.26, 0.42, 0.17, 0.34, 0.40, 0.30, 0.33, 0.75, 0.95, 1.2];
+const ELITE_COLOR = [null, [1.0, 0.9, 0.2], [0.75, 0.8, 1.0], [0.3, 1.0, 0.4], [0.3, 0.7, 1.0]];
 const ENEMY_COLOR = [
   [1.0, 0.2, 0.6], [1.0, 0.9, 0.2], [1.0, 0.35, 0.1], [0.9, 0.3, 1.0], [0.2, 0.6, 1.0], [0.4, 1.0, 0.3],
   [0.7, 0.7, 1.0], [0.3, 1.0, 0.5], [1.0, 0.1, 0.2], [1.0, 0.5, 0.1], [1.0, 0.1, 0.9],
@@ -85,6 +87,13 @@ export class Renderer {
     this.od = 0;
     this.desat = 0;
     this.focus = { x: 4.5, z: 7, amt: 0 }; // cinematic punch-in target
+    this.dying = []; // glitch-dissolve ghosts of destroyed enemies
+    this.bolts = []; // storm lightning
+    this.storm = 0; // 0..1, set while a boss is on the board
+    this.stormT = 3;
+    this.onBolt = null;
+    this.mark = null; // focus-fire target {x, z}
+    this.heat = null; // per-cell coverage while placing
     this.calm = false; // reduced flashing & motion
     this.enemyHeading = new Map();
     this.programs();
@@ -360,6 +369,101 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     this.core = paths[0][paths[0].length - 1];
+    // fx map: R = scorch (8 texels per cell, linear), G = placement coverage heat
+    this.fxGW = GW; this.fxGH = GH;
+    this.fxW = GW * 8; this.fxH = GH * 8;
+    this.fxScorch = new Float32Array(this.fxW * this.fxH);
+    this.fxData = new Uint8Array(this.fxW * this.fxH * 4);
+    if (this.fxTex) gl.deleteTexture(this.fxTex);
+    this.fxTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.fxTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.fxW, this.fxH, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.fxData);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.fxDirty = true; this.fxT = 0; this.heatKey = '';
+  }
+
+  // ------------------------------------------------------------ battle scars + coverage map
+  addScorch(x, z, r, amt) {
+    if (!this.fxScorch) return;
+    const W = this.fxW, H = this.fxH;
+    const cx = (x + 1) * 8, cz = (z + 3) * 8, R = Math.max(2, r * 8);
+    const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(W - 1, Math.ceil(cx + R));
+    const z0 = Math.max(0, Math.floor(cz - R)), z1 = Math.min(H - 1, Math.ceil(cz + R));
+    for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) {
+      const d = Math.hypot(xx - cx, zz - cz) / R;
+      if (d >= 1) continue;
+      const n = 0.8 + 0.2 * Math.sin(xx * 0.9 + zz * 0.3) * Math.cos(zz * 1.1 - xx * 0.4);
+      const i = zz * W + xx;
+      this.fxScorch[i] = Math.min(1, this.fxScorch[i] + amt * (1 - d * d) * n);
+    }
+    this.fxDirty = true;
+  }
+  setHeat(cells) { // cells: Float32Array W*H (0..1) or null
+    this.heat = cells;
+    this.fxDirty = true;
+  }
+  updateFx(dt) {
+    if (!this.fxTex) return;
+    this.fxT += dt;
+    if (this.fxT < 0.12) return;
+    const step = this.fxT; this.fxT = 0;
+    const decay = Math.pow(0.94, step); // scars fade over ~30 seconds
+    const S = this.fxScorch, D = this.fxData, W = this.fxW;
+    let any = false;
+    for (let i = 0; i < S.length; i++) {
+      if (S[i] > 0.004) { S[i] *= decay; any = true; } else S[i] = 0;
+    }
+    if (!any && !this.fxDirty) return;
+    for (let i = 0; i < S.length; i++) D[i * 4] = S[i] * 255;
+    const hw = this.W, hh = this.H, heat = this.heat;
+    for (let zz = 0; zz < this.fxH; zz++) {
+      const cz = Math.floor(zz / 8) - 3;
+      for (let xx = 0; xx < W; xx++) {
+        const cx = Math.floor(xx / 8) - 1;
+        D[(zz * W + xx) * 4 + 1] = heat && cx >= 0 && cz >= 0 && cx < hw && cz < hh ? heat[cz * hw + cx] * 255 : 0;
+      }
+    }
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, this.fxTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, this.fxH, gl.RGBA, gl.UNSIGNED_BYTE, D);
+    this.fxDirty = false;
+  }
+
+  updateStorm(dt) {
+    this.stormT -= dt * (0.3 + this.storm * 1.2);
+    if (this.storm > 0.05 && this.stormT <= 0) {
+      this.stormT = 1.2 + Math.random() * 3.5;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const x = 4.5 + side * (9 + Math.random() * 18), z = -6 + Math.random() * 18;
+      const pts = [[x + (Math.random() - 0.5) * 6, 45, z - 10]];
+      for (let k = 1; k <= 5; k++) {
+        const p = pts[k - 1];
+        pts.push([p[0] + (Math.random() - 0.5) * 4 + (x - p[0]) * 0.3, 45 - k * 8.5, p[2] + (z - p[2]) * 0.35 + (Math.random() - 0.5) * 2]);
+      }
+      this.bolts.push({ pts, t: 0, life: 0.35 });
+      this.addLight(x, 6, z, [0.6, 0.7, 1.4], 14, 26, 0.35);
+      if (!this.calm) this.flash = Math.max(this.flash, 0.22);
+      if (this.onBolt) this.onBolt();
+    }
+    for (const b of this.bolts) {
+      b.t += dt;
+      const f = 1 - b.t / b.life;
+      const on = f > 0.66 || (f > 0.25 && f < 0.45) ? 1 : 0.35; // double strobe
+      for (let k = 1; k < b.pts.length; k++) {
+        const a = b.pts[k - 1], c = b.pts[k];
+        this.beams.push(a[0], a[1], a[2], c[0], c[1], c[2], 2.2 * on, 2.4 * on, 3.5 * on, 0.35, Math.max(0, f), 1, k * 7.3, 0);
+      }
+    }
+    this.bolts = this.bolts.filter((b) => b.t < b.life);
+  }
+
+  addDying(kind, x, z) {
+    if (this.dying.length > 40) this.dying.shift();
+    const s = ENEMY_SIZE[kind] || 0.3;
+    this.dying.push({ kind, x, z, y: 0.3 + s * 0.6, s, t: 0, life: kind >= 8 ? 0.9 : 0.42, rot: Math.random() * 6 });
   }
 
   setQuality(q) {
@@ -586,6 +690,19 @@ export class Renderer {
       }
     }
     if (this.enemyHeading.size > ne + 200) for (const k of this.enemyHeading.keys()) if (!seen.has(k)) this.enemyHeading.delete(k);
+    // glitch dissolve: two chromatic copies slide apart, stretch and fade
+    for (const d of this.dying) {
+      const f = d.t / d.life;
+      const jit = (Math.random() - 0.5) * 0.25 * f;
+      const sc = d.s * (1 + f * 0.5);
+      this.enemyMesh(d.x - 0.12 * f + jit, d.y + f * 0.4, d.z, d.kind, d.rot, 1, 0, 0, sc, 0, 0, lights, Math.min(0.99, f), [1.0, 0.15, 0.7]);
+      this.enemyMesh(d.x + 0.12 * f - jit, d.y + f * 0.4, d.z, d.kind, d.rot + 0.3, 1, 0, 0, sc, 0, 0, lights, Math.min(0.99, f), [0.1, 0.9, 1.0]);
+    }
+    if (this.mark) {
+      const m = this.mark;
+      this.rings.push(m.x, m.z, 0.55 + 0.06 * Math.sin(t * 10), 0, 2.5, 0.25, 0.35, 1, 5, 0);
+      this.rings.push(m.x, m.z, 0.3, 0.05, 2.0, 0.2, 0.3, 0.6 + 0.4 * Math.sin(t * 14), 0, 0);
+    }
     return lights;
   }
 
@@ -732,17 +849,27 @@ export class Renderer {
     return this._scaled;
   }
 
-  enemyMesh(x, y, z, kind, rot, hp, sh, hit, s, flags, heading, lights) {
+  enemyMesh(x, y, z, kind, rot, hp, sh, hit, s, flags, heading, lights, dis = 0, tint = null) {
     const M = this.meshes, t = this.time;
     s *= 1.25;
-    let c = ENEMY_COLOR[kind];
+    let c = tint || ENEMY_COLOR[kind];
     const cloaked = flags & 1, slowed = flags & 2, stunned = flags & 4, amped = flags & 8;
+    const elite = (flags >> 4) & 7;
     if (slowed) c = [c[0] * 0.5 + 0.3, c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.6];
     let flash = hit * 0.8 + (stunned ? 0.3 + 0.3 * Math.sin(t * 40) : 0);
-    const holo = amped ? 0.8 : 0;
+    let holo = amped ? 0.8 : 0;
     const ei = 2.4;
-    const B = cloaked ? 'add' : 'op';
-    const alpha = cloaked ? 0.22 + 0.1 * Math.sin(t * 10 + x) : 1;
+    let B = cloaked ? 'add' : 'op';
+    let alpha = cloaked ? 0.22 + 0.1 * Math.sin(t * 10 + x) : 1;
+    if (dis > 0) { B = 'add'; alpha = (1 - dis) * 0.85; holo = 1; flash = 1 - dis; }
+    if (elite && !dis) {
+      // elite crown: a spinning gold/trait-coloured halo and an aura light
+      const ec = ELITE_COLOR[elite];
+      M.ring.add.push(x, y + s * 0.95, z, t * 3, s * 0.6, 0.05, s * 0.6, 0, ...ec, 3, 1, 0, 0, 1);
+      M.ring.add.push(x, 0.05, z, -t * 2, s * 1.1, 0.03, s * 1.1, 0, ...ec, 2, 1, 0, 0, 0.7);
+      if (lights.length < 40) lights.push({ x, y: y + 0.4, z, c: ec, i: 1.2, r: 1.6 });
+      s *= 1.12;
+    }
     if (cloaked) flash = 0;
     switch (kind) {
       case 0: M.octa[B].push(x, y, z, rot, s * 0.75, s, s * 0.75, 0, ...c, ei, 1, flash, holo, alpha); break;
@@ -803,6 +930,10 @@ export class Renderer {
     this.parts.reset();
     this.parts.pushArr(S.parts, S.partsN);
     this.beams.pushArr(S.beams, S.beamsN);
+    for (const d of this.dying) d.t += dt;
+    this.dying = this.dying.filter((d) => d.t < d.life);
+    this.updateStorm(dt);
+    this.updateFx(dt);
     this.rings.pushArr(S.rings, S.ringsN);
     // ambient city life: spinners + searchlights
     for (const sp of this.spinners) {
@@ -915,6 +1046,7 @@ export class Renderer {
       this.common(p, false);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.gridTex); gl.uniform1i(p.u.uGrid, 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.refl ? this.refl.tex : this.gridTex); gl.uniform1i(p.u.uRefl, 1);
+      if (p.u.uFx) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.fxTex || this.gridTex); gl.uniform1i(p.u.uFx, 2); gl.uniform2f(p.u.uFxSize, this.fxGW || 1, this.fxGH || 1); gl.activeTexture(gl.TEXTURE0); }
       gl.uniform1f(p.u.uReflOn, this.refl ? 1 : 0);
       gl.uniform2f(p.u.uRes, this.w, this.h);
       gl.uniform2f(p.u.uBoard, this.W, this.H);

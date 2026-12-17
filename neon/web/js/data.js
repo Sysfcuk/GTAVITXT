@@ -75,13 +75,14 @@ export const PERKS = [
 
 export const TARGETS = ['FIRST', 'LAST', 'STRONG', 'CLOSE'];
 
-export const ENEMY_CSS = ['#ff3d8b', '#ff9a3d', '#ff4040', '#ff5ad0', '#4fa8ff', '#ffd23d', '#b58cff', '#5dff8a', '#ff2050', '#ff6a20', '#ff20c0'];
+export const ENEMY_CSS = ['#ff3399', '#ffe633', '#ff5a1a', '#e64dff', '#3399ff', '#66ff4d', '#b3b3ff', '#4dff80', '#ff1a33', '#ff801a', '#ff1ae6'];
 
 // Elemental synergies (numbers live in game.rs `hurt`).
 export const SYNERGIES = [
   { name: 'SHATTER', css: '#8cfff2', desc: 'Rail and Mortar hits on chilled enemies deal +50%, ×2 on frozen ones.', pair: [1, 3, 4] },
   { name: 'SUPERCONDUCT', css: '#9a6bff', desc: 'Tesla arcs deal +50% to chilled enemies.', pair: [2, 4] },
   { name: 'OVERLOAD', css: '#29e8ff', desc: 'Pulse bolts deal +40% to stunned enemies.', pair: [0, 2, 5] },
+  { name: 'CRIT', css: '#ffc23a', desc: 'Crit Matrix augment: a chance for any hit to deal triple damage.', pair: [] },
 ];
 export const SYNERGY_HINT = [
   'Combo: +40% vs stunned enemies (Tesla EMP, Amp drops).',
@@ -113,6 +114,7 @@ export const ACHIEVEMENTS = [
   { id: 'hard20', name: 'HARDWIRED', desc: 'Clear wave 20 on HARD or NIGHTMARE.', shards: 20, test: (s) => s.diff >= 1 && s.cleared >= 20 },
   { id: 'night40', name: 'NIGHTMARE FUEL', desc: 'Clear wave 40 on NIGHTMARE.', shards: 60, test: (s) => s.diff >= 2 && s.cleared >= 40 },
   { id: 'daily', name: 'DAILY GRIND', desc: 'Clear wave 15 in a daily run.', shards: 10, test: (s) => s.daily && s.cleared >= 15 },
+  { id: 'aug8', name: 'FULLY AUGMENTED', desc: 'Hold 8 augments in one run.', shards: 20, test: (s) => s.augs >= 8 },
   { id: 'streak', name: 'CREATURE OF HABIT', desc: 'Play the daily run 5 days in a row.', shards: 25, test: (s) => s.streak >= 5 },
 ];
 
@@ -125,4 +127,42 @@ export const DAILY_MODS = [
   { id: 'arsenal', name: 'LIMITED ARSENAL', desc: 'Only three tower types are available.', towers: 3 },
   { id: 'sponsor', name: 'CORPORATE SPONSOR', desc: 'Start with +¢1000. Everything costs 15% more.', credits: 1000, cost: 1.15 },
   { id: 'acid', name: 'ACID RAIN', desc: 'Enemies are 15% slower but have +35% HP.', speed: 0.85, hp: 1.35 },
+];
+
+export const ENEMY_DESC = [
+  'Basic attack drone. Comes in numbers.',
+  'Fast and fragile. Punishes gaps in coverage.',
+  'Heavy armor shrugs off small hits. Railguns ignore armor.',
+  'Tiny drones in dense packs. Splash damage eats them.',
+  'Regenerating energy shield. Tesla tears shields apart.',
+  'Bursts into three drones when destroyed.',
+  'Cloaked. Only Cryo, Amp or a hit can reveal it.',
+  'Heals every machine around it. Kill it first.',
+  'Boss (wave 10). Armored tank that drops drones as it goes.',
+  'Boss (wave 30). Shielded giant that deploys shielders.',
+  'Final boss (wave 40). Shielded, armored, and it cloaks its escorts.',
+];
+export const ELITE_NAMES = ['', 'HASTED', 'IRONCLAD', 'REGENERATING', 'SHIELDED'];
+export const ELITE_DESC = 'From wave 15 some machines arrive as elites with a crown and a trait: HASTED (40% faster), IRONCLAD (heavy armor), REGENERATING (heals 2.5% a second) or SHIELDED (an extra shield). Elites have 2.2× HP and pay 1.5×.';
+
+// Run augments: pick 1 of 3 after every 5th wave. Effects live in game.rs (AUG_*); they stack.
+export const AUGMENTS = [
+  { name: 'PULSE OVERDRIVE', desc: 'Pulse Lasers +25% damage.', css: '#29e8ff', icon: '⌁' },
+  { name: 'RAIL CAPACITORS', desc: 'Railguns +25% damage.', css: '#ff2a8c', icon: '⟋' },
+  { name: 'TESLA SURGE', desc: 'Tesla Coils +25% damage.', css: '#9a6bff', icon: 'ϟ' },
+  { name: 'MORTAR PAYLOAD', desc: 'Plasma Mortars +25% damage.', css: '#ff7314', icon: '◉' },
+  { name: 'PERMAFROST', desc: 'Cryo Fields +20% range.', css: '#8cfff2', icon: '❄' },
+  { name: 'REVERB', desc: 'Synth Amp pulses and buffs reach +20% further.', css: '#ffc23a', icon: '♫' },
+  { name: 'HAIR TRIGGER', desc: 'All towers fire 8% faster.', css: '#ff2a9a', icon: '⚡' },
+  { name: 'LONG SIGHT', desc: 'All towers +6% range.', css: '#29e8ff', icon: '◎' },
+  { name: 'VENTURE CAPITAL', desc: 'Instantly gain ¢300 + ¢40 per wave.', css: '#ffc23a', icon: '¢' },
+  { name: 'COMPOUND', desc: '+2% interest and a 50% higher interest cap.', css: '#ffc23a', icon: '%' },
+  { name: 'HARDENED CORE', desc: '+5 core integrity.', css: '#6dffb0', icon: '◆' },
+  { name: 'CATALYST', desc: 'Elemental synergy bonuses are 50% stronger.', css: '#8cfff2', icon: '✦' },
+  { name: 'BOUNTY', desc: 'Kills pay 10% more.', css: '#ffc23a', icon: '$' },
+  { name: 'ORBITAL RELAY', desc: 'Orbital strike: 30% shorter cooldown, +50% damage.', css: '#ff5ab9', icon: '⌖' },
+  { name: 'OVERDRIVE CELLS', desc: 'Overdrive charges 40% faster and lasts 3s longer.', css: '#ff2a9a', icon: '⚡' },
+  { name: 'BULK ORDER', desc: 'Towers and upgrades cost 7% less.', css: '#6dffb0', icon: '▼' },
+  { name: 'CRIT MATRIX', desc: 'Every hit has a 5% chance to deal triple damage.', css: '#ffc23a', icon: '✷' },
+  { name: 'VETERANS', desc: 'Towers earn veterancy stars twice as fast.', css: '#ffc23a', icon: '★' },
 ];

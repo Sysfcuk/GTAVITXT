@@ -242,6 +242,8 @@ uniform float uDanger;
 uniform float uOD;
 uniform float uReflOn;
 uniform vec3 uCoreCol;
+uniform sampler2D uFx;      // R scorch, G coverage heat; (W+2)x(H+4) cells, offset (1,3)
+uniform vec2 uFxSize;
 
 vec4 cellAt(vec2 c){
   ivec2 ic = ivec2(c) + ivec2(1, 3);
@@ -333,6 +335,11 @@ void main(){
       float sweep = exp(-abs(p.y - front) * 1.5);
       em += gc * (seam * (0.3 + 0.5*uBeat + sweep*0.8) + tick * 0.35);
       c += vec3(0.01,0.008,0.02) * (1.0 - edge);
+      float heat = texture(uFx, (cell + 0.5 + vec2(1.0, 3.0)) / uFxSize).g;
+      if (heat > 0.01) {
+        vec3 hc = mix(vec3(0.15,0.25,1.0), vec3(0.2,1.0,0.45), heat);
+        em += hc * (heat * 0.35 * (1.0 - edge * 1.2) + seam * heat * 1.2) * (0.8 + 0.2 * sin(uTime * 4.0));
+      }
     }
     // selection / hover
     if (uSel.z != 0.0 && cell == uSel.xy) {
@@ -368,6 +375,14 @@ void main(){
     refl = texture(uRefl, uv).rgb * 0.55 + texture(uRefl, uv + vec2(0.003, 0.006)).rgb * 0.25 + texture(uRefl, uv - vec2(0.003, -0.008)).rgb * 0.2;
   }
   float fres = 0.25 + 0.75 * pow(1.0 - max(V.y, 0.0), 3.0);
+  // scorch: blackened, dried asphalt with a cooling ember core
+  float sc = texture(uFx, (p + vec2(1.0, 3.0)) / uFxSize).r;
+  float burn = smoothstep(0.02, 0.6, sc);
+  c *= 1.0 - 0.75 * burn;
+  wet *= 1.0 - 0.8 * burn;
+  float flick = 0.6 + 0.4 * noise(p * 7.0 + vec2(uTime * 1.7, -uTime));
+  em *= 1.0 - 0.5 * burn;
+  em += vec3(1.0, 0.28, 0.05) * pow(sc, 3.0) * flick * smoothstep(0.3, 0.7, noise(p * 3.0)) * 1.4 + vec3(0.6, 0.1, 0.4) * smoothstep(0.15, 0.0, abs(sc - 0.25)) * 0.12;
   c += refl * wet * fres * 0.9;
   c += em;
   c = applyFog(c, vW);

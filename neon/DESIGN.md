@@ -124,6 +124,21 @@ mix through a low-pass. Every sound effect is pitched to the current chord.
 
 Balance fixes found on the way: Amp knockback now has diminishing returns per enemy (a wall of Amps could pin a wave at the spawn forever), boss shields regenerate at 1.5%/s instead of 5%/s, and chill lingers 1.2s after leaving a Cryo field.
 
+## Round three: ten more
+
+1. **Run augments.** After every 5th wave the game pauses and offers three of 18 augments (tower-type damage, fire rate, range, interest, crits, catalyst for synergies, orbital and overdrive upgrades, veteran training...). They stack, are saved with the run, and show on the pause screen. Late-wave HP rises 2.5% per wave past 10 to keep pace; the bots confirm the difficulty bands held.
+2. **Elite machines.** From wave 15 some machines roll a trait (HASTED, IRONCLAD, REGENERATING, SHIELDED) with 2.2× HP and 1.5× pay, marked by a spinning crown and an aura light. The intel strip warns when elites are possible.
+3. **Focus fire.** Tap a machine during a wave and every tower that can reach it shoots it first; a red reticle tracks it.
+4. **Full refunds for fresh builds.** Anything built since the last wave started sells for its full price, so misplacements cost nothing.
+5. **Coverage heatmap.** In placement mode every free tile glows by how much road the selected tower would cover there.
+6. **Glitch dissolve.** Destroyed machines split into magenta and cyan holograms that slide apart, stretch and fade.
+7. **Battle scars.** Explosions, orbital strikes and boss deaths scorch the street; ember cores cool and the marks fade over about 30 seconds.
+8. **Boss storms.** While a boss is on the board, lightning forks into the city with a strobing flash, a light burst and rolling thunder.
+9. **Share card.** The game-over screen renders a 4:5 card (the last frame, stats, MVP) and opens the system share sheet, or downloads it.
+10. **Codex.** Towers and their paths, machines you have met, elites, combos you have discovered and every augment.
+
+Bugs found and fixed on the way: long menu screens could scroll out of reach; knockback and Singularity drag could still pin a wave forever (both now share a geometric knockback budget).
+
 ## Tech
 
 * `src/` Rust simulation compiled to `wasm32-unknown-unknown` with no

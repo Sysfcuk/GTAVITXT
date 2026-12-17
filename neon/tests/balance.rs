@@ -86,6 +86,12 @@ fn play(map: usize, skill: u32, max_wave: u32) -> (u32, i32, f32, u32) {
             break;
         }
         if !g.wave_active() {
+            // augment pick every 5 cleared waves, like the game offers
+            if skill >= 1 && g.wave > 0 && g.wave % 5 == 0 && std::env::var("NOAUG").is_err() {
+                let picks = [AUG_RATE, AUG_RANGE, AUG_BOUNTY, AUG_CRIT, AUG_INTEREST, AUG_CATALYST];
+                let id = std::env::var("AUGONLY").ok().and_then(|v| v.parse().ok()).unwrap_or(picks[(g.wave / 5) as usize % picks.len()]);
+                g.augment(id);
+            }
             g.next_wave();
         }
         // run until the wave clears
@@ -210,4 +216,40 @@ fn snapshot_round_trip() {
     // wrong map is refused
     let mut m = Game::new(0, 1, Perks::default());
     assert!(!m.restore(&snap));
+}
+
+/// Towers built since the last wave began sell for their full price; older ones for 70%.
+#[test]
+fn fresh_towers_refund_in_full() {
+    let mut g = Game::new(0, 3, Perks::default());
+    g.credits = 5000.0;
+    let a = g.build(PULSE, 0, 0) as usize;
+    g.next_wave();
+    for _ in 0..3000 {
+        g.tick(1.0 / 60.0);
+    }
+    assert!(!g.towers[a].fresh);
+    let b = g.build(RAIL, 2, 0) as usize;
+    g.upgrade(b, 0);
+    let inv_b = g.towers[b].invested;
+    assert_eq!(g.sell_value(b), inv_b.floor());
+    assert!(g.sell_value(a) < g.towers[a].invested);
+}
+
+/// Focus fire puts the marked enemy first in a tower's target list.
+#[test]
+fn focus_fire_marks_and_targets() {
+    let mut g = Game::new(0, 3, Perks::default());
+    g.next_wave();
+    for _ in 0..600 {
+        g.tick(1.0 / 60.0);
+    }
+    let alive: Vec<usize> = (0..g.enemies.len()).filter(|&i| g.enemies[i].alive).collect();
+    assert!(alive.len() >= 2);
+    let last = *alive.iter().min_by(|&&a, &&b| g.enemies[a].dist.partial_cmp(&g.enemies[b].dist).unwrap()).unwrap();
+    let (x, z) = (g.enemies[last].x, g.enemies[last].z);
+    assert!(g.mark_at(x, z));
+    assert_eq!(g.marked(), Some(last));
+    assert!(g.mark_at(x, z)); // second tap clears
+    assert_eq!(g.marked(), None);
 }

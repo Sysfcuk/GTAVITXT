@@ -2,7 +2,7 @@
 
 import { Renderer, TOWER_COLOR } from './render.js';
 import { Audio } from './audio.js';
-import { TOWERS, ENEMY_NAMES, ENEMY_INTRO, COMBO_NAMES, SECTORS, PERKS, TARGETS, ENEMY_CSS, SYNERGIES, SYNERGY_HINT, ACHIEVEMENTS, DAILY_MODS } from './data.js';
+import { TOWERS, ENEMY_NAMES, ENEMY_INTRO, COMBO_NAMES, SECTORS, PERKS, TARGETS, ENEMY_CSS, SYNERGIES, SYNERGY_HINT, ACHIEVEMENTS, DAILY_MODS, AUGMENTS, ENEMY_DESC, ELITE_DESC } from './data.js';
 
 const $ = (id) => document.getElementById(id);
 const VERSION = '1';
@@ -15,7 +15,7 @@ const save = (() => {
   s.shards ??= 0; s.perks ??= {}; s.best ??= {}; s.settings ??= {};
   s.settings = { music: 0.8, sfx: 0.9, quality: 'auto', shake: true, auto: false, calm: false, haptics: true, ...s.settings };
   s.runs ??= 0; s.tutorial ??= false;
-  s.ach ??= {}; s.synSeen ??= [false, false, false]; s.run ??= null;
+  s.ach ??= {}; s.synSeen ??= [false, false, false]; s.run ??= null; s.seen ??= []; s.tips ??= {};
   s.daily = { day: -1, best: 0, streak: 0, played: -1, ...(s.daily || {}) };
   return s;
 })();
@@ -197,10 +197,14 @@ function startGame(map, opts = {}) {
     announce('DAILY RUN', daily.mods.map((i) => DAILY_MODS[i].name).join(' · '), '#ffc23a');
     setTimeout(() => daily.mods.forEach((i, k) => setTimeout(() => toast(DAILY_MODS[i].name + ': ' + DAILY_MODS[i].desc), k * 900)), 1500);
   } else if (resumed) {
-    announce('RUN RESTORED', SECTORS[map].name + ' · WAVE ' + (f32(W.hud_ptr(), 32)[3] | 0), '#29e8ff');
+    announce('RUN RESTORED', SECTORS[map].name + ' · WAVE ' + (f32(W.hud_ptr(), 40)[3] | 0), '#29e8ff');
   } else {
     announce(SECTORS[map].name, 'SECTOR ' + (map + 1) + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), G.diff === 2 ? '#ff2050' : '#29e8ff');
   }
+  G.augOpen = null;
+  $('aug').classList.add('hidden');
+  R.dying.length = 0; R.bolts.length = 0;
+  if (resumed && resume.augOffer) setTimeout(() => offerAugments(resume.augOffer), 1200);
   G.coach = !save.tutorial && !resumed && !daily ? { step: 0, t: 0, cell: null } : null;
   $('coach').classList.add('hidden');
 }
@@ -210,8 +214,8 @@ function saveRun() {
   if (G.mode !== 'play' || !W) return false;
   const len = W.snapshot();
   if (!len) return false;
-  const hud = f32(W.hud_ptr(), 32);
-  save.run = { map: G.map, diff: G.diff, daily: G.daily, snap: Array.from(f32(W.snap_ptr(), len)), bosses: G.runStats.bosses, wave: hud[3] | 0, t: Date.now() };
+  const hud = f32(W.hud_ptr(), 40);
+  save.run = { map: G.map, diff: G.diff, daily: G.daily, snap: Array.from(f32(W.snap_ptr(), len)), bosses: G.runStats.bosses, wave: hud[3] | 0, t: Date.now(), augOffer: G.augOpen || null };
   persist();
   return true;
 }
@@ -263,9 +267,9 @@ function frame(now) {
   if (G.mode === 'title') {
     G.demoT += dt;
     W.step(dt);
-    const hud = f32(W.hud_ptr(), 32);
+    const hud = f32(W.hud_ptr(), 40);
     if (hud[13] === 0) { W.add_credits(500); W.next_wave(); }
-  } else if (G.mode === 'play' && !G.paused) {
+  } else if (G.mode === 'play' && !G.paused && !G.augOpen) {
     W.step(G.cine > 0 ? dt * 0.28 : dt);
   } else if (G.mode === 'over') {
     W.step(dt * 0.3);
@@ -278,7 +282,7 @@ function frame(now) {
     parts: f32(W.parts_ptr(), W.parts_len()), partsN: W.parts_len() / 12,
     rings: f32(W.rings_ptr(), W.rings_len()), ringsN: W.rings_len() / 10,
   };
-  const hud = f32(W.hud_ptr(), 32);
+  const hud = f32(W.hud_ptr(), 40);
   const ev = f32(W.events_ptr(), W.events_len());
   handleEvents(ev, G.mode !== 'play');
   if (G.mode === 'play') updateHud(hud, dt);
@@ -304,10 +308,14 @@ function frame(now) {
   }
   // boss-kill cinematic: slow motion and a camera punch-in
   if (G.cine > 0) G.cine -= dt;
+  R.storm += ((G.mode === 'play' && hud[18] > 0 ? 1 : 0) - R.storm) * Math.min(1, dt * 0.6);
+  R.mark = G.mode === 'play' && hud[32] > 0 ? { x: hud[33], z: hud[34] } : null;
+  updateHeat();
   R.focus.amt += ((G.cine > 0.35 ? 1 : 0) - R.focus.amt) * Math.min(1, dt * 5);
   updateSelectionVisuals();
   if (G.mode === 'play') coachUpdate(hud, dt);
   R.frame(dt, S);
+  if (G.wantShot) { G.wantShot = false; captureShot(); }
   autoQuality(dt);
 }
 
@@ -338,10 +346,10 @@ function handleEvents(ev, quiet) {
     const t = ev[i], a = ev[i + 1], b = ev[i + 2], c = ev[i + 3], d = ev[i + 4], e = ev[i + 5];
     switch (t) {
       case 1: if (!quiet || Math.random() < 0.3) A.shoot(a, d, e); break;
-      case 3: if (!quiet) { A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); } break;
+      case 3: R.addDying(a, b, c); if (!quiet) { A.kill(d, a); if (e >= 50) R.addNumber(b, c, '+¢' + Math.round(e), 9); if (!save.seen[a]) { save.seen[a] = 1; persist(); } } break;
       case 26: R.addNumber(a, b, c, d); break;
       case 27: onSynergy(a, b, c, quiet); break;
-      case 4: A.explode(c, d === 2); R.addLight(a, 0.6, b, d === 1 ? [1, 0.2, 0.6] : [1, 0.5, 0.15], 2 + c * 2, 1.5 + c, 0.35); break;
+      case 4: R.addScorch(a, b, c * 0.8 + 0.25, 0.25 + 0.12 * c); A.explode(c, d === 2); R.addLight(a, 0.6, b, d === 1 ? [1, 0.2, 0.6] : [1, 0.5, 0.15], 2 + c * 2, 1.5 + c, 0.35); break;
       case 5: if (!quiet) onLeak(a, b); break;
       case 6: if (!quiet) onWave(a, b); break;
       case 7: if (!quiet) onClear(a, b, c, d); break;
@@ -352,7 +360,7 @@ function handleEvents(ev, quiet) {
       case 13: A.sell(); break;
       case 14: onGameOver(false); break;
       case 15: onGameOver(true); break;
-      case 16: A.orbital(); R.addLight(a, 2, b, [1, 0.3, 1], 8, 5, 0.6); R.flash = 0.25; vibrate(40); break;
+      case 16: R.addScorch(a, b, 1.8, 0.9); A.orbital(); R.addLight(a, 2, b, [1, 0.3, 1], 8, 5, 0.6); R.flash = 0.25; vibrate(40); break;
       case 17: A.zap(c, d); R.addLight(a, 1.5, b, [0.6, 0.6, 1.4], 2, 2, 0.15); break;
       case 18: A.ampPulse(); break;
       case 19: A.freeze(); break;
@@ -370,6 +378,7 @@ function handleEvents(ev, quiet) {
 function onSynergy(x, z, type, quiet) {
   const sy = SYNERGIES[type];
   if (!sy) return;
+  if (type === 3) { R.addNumber(x, z, 'CRIT!', 23); if (!quiet) A.synergy(2); return; }
   R.addNumber(x, z, sy.name + '!', 20 + type);
   if (quiet) return;
   A.synergy(type);
@@ -389,6 +398,7 @@ function onBossDown(x, z, kind) {
   R.flash = 0.6;
   vibrate([50, 30, 80]);
   G.cine = 1.7;
+  R.addScorch(x, z, 2.6, 1);
   R.focus.x = x; R.focus.z = z;
   R.addNumber(x, z, 'DESTROYED!', 23);
 }
@@ -436,7 +446,51 @@ function onClear(w, bonus, interest, income) {
   if (income > 0) s += `  +¢${income} hype`;
   toast(s);
   if (save.settings.auto && G.mode === 'play') G.autoT = 3;
-  setTimeout(() => saveRun(), 0);
+  if (G.mode === 'play' && w % 5 === 0) setTimeout(() => offerAugments(), 900);
+  else setTimeout(() => saveRun(), 0);
+}
+
+// ---------------------------------------------------------------- run augments
+function offerAugments(offer) {
+  if (G.mode !== 'play') return;
+  if (!offer) {
+    const pool = AUGMENTS.map((_, i) => i);
+    offer = [];
+    while (offer.length < 3) offer.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  G.augOpen = offer;
+  saveRun();
+  A.achievement();
+  const box = $('aug-cards');
+  box.innerHTML = '';
+  offer.forEach((id, k) => {
+    const a = AUGMENTS[id];
+    const n = W.aug_count(id);
+    const b = document.createElement('button');
+    b.className = 'augc';
+    b.style.setProperty('--c', a.css);
+    b.style.animationDelay = (k * 0.08) + 's';
+    b.innerHTML = `<div class="ai">${a.icon}</div><div class="an">${a.name}</div><div class="ad">${a.desc}</div>${n ? `<div class="as">OWNED ×${n}</div>` : ''}`;
+    b.addEventListener('click', () => pickAugment(id));
+    box.appendChild(b);
+  });
+  $('aug').classList.remove('hidden');
+}
+function pickAugment(id) {
+  if (!G.augOpen) return;
+  W.augment(id);
+  G.augOpen = null;
+  $('aug').classList.add('hidden');
+  A.upgrade(6);
+  announce(AUGMENTS[id].name, 'AUGMENT INSTALLED', AUGMENTS[id].css);
+  R.flash = 0.3;
+  vibrate(30);
+  saveRun();
+}
+function augChips() {
+  const out = [];
+  AUGMENTS.forEach((a, i) => { const n = W.aug_count(i); if (n) out.push(`<span class="achip" style="--c:${a.css}">${a.icon} ${a.name}${n > 1 ? ' ×' + n : ''}</span>`); });
+  return out.join('');
 }
 
 function onCombo(n) {
@@ -447,7 +501,7 @@ function onCombo(n) {
 
 function onGameOver(victory) {
   if (G.mode !== 'play') return;
-  const hud = f32(W.hud_ptr(), 32);
+  const hud = f32(W.hud_ptr(), 40);
   const wave = hud[3];
   const prevBest = save.best[G.map] || 0;
   const reached = victory ? wave : Math.max(0, wave - 1);
@@ -470,6 +524,7 @@ function onGameOver(victory) {
   persist();
   checkAchievements(true);
   const report = runReport();
+  G.wantShot = true;
   if (victory) {
     A.victory();
     announce('SECTOR SECURED', 'WAVE 40 CLEARED', '#ffc23a');
@@ -499,7 +554,7 @@ function onGameOver(victory) {
 
 // After-action report: damage share by tower type and the MVP tower.
 function runReport() {
-  const n = f32(W.hud_ptr(), 32)[22] | 0;
+  const n = f32(W.hud_ptr(), 40)[22] | 0;
   const byKind = [0, 0, 0, 0, 0, 0];
   let mvp = null;
   for (let i = 0; i < n; i++) {
@@ -525,7 +580,7 @@ function runReport() {
 
 // ---------------------------------------------------------------- achievements
 function runState() {
-  const h = f32(W.hud_ptr(), 32);
+  const h = f32(W.hud_ptr(), 40);
   const n = h[22] | 0;
   const kinds = new Set();
   let maxLevel = 0, maxOc = 0, stars = 0;
@@ -542,6 +597,7 @@ function runState() {
     cleared, leaked: h[24] | 0, combo: h[16] | 0, maxLevel, maxOc, kinds: kinds.size, stars,
     bosses: G.runStats.bosses, overlord: G.runStats.overlord, syn: [h[28], h[29], h[30]], credits: h[0],
     diff: G.diff, daily: !!G.daily, streak: save.daily.streak,
+    augs: AUGMENTS.reduce((n, _, i) => n + W.aug_count(i), 0),
   };
 }
 function checkAchievements(final) {
@@ -611,7 +667,7 @@ function updateHud(h, dt) {
   $('b-next').classList.toggle('early', active);
   $('b-next').classList.toggle('go', !active);
   // auto-start
-  if (save.settings.auto && !active && G.autoT > 0) {
+  if (save.settings.auto && !active && G.autoT > 0 && !G.augOpen) {
     G.autoT -= dt;
     if (G.autoT <= 0) W.next_wave();
   }
@@ -646,7 +702,8 @@ function updateIntel(h) {
     parts.push(`<span class="ic${boss ? ' boss' : ''}" style="--c:${ENEMY_CSS[k]}"><i></i>${boss ? '⚠ ' : p[k] + '× '}${ENEMY_NAMES[k]}</span>`);
   }
   const tag = ENEMY_INTRO[w + 1] ? '<span class="ic new">NEW</span>' : (w + 1) % 5 === 0 && (w + 1) % 10 ? '<span class="ic new">RUSH</span>' : '';
-  $('intel').innerHTML = `<small>${active ? 'AFTER THIS' : 'NEXT'} · W${w + 1}</small>${tag}${parts.join('')}`;
+  const elite = w + 1 >= 15 ? '<span class="ic new" style="--c:#ffe633">♛ ELITES</span>' : '';
+  $('intel').innerHTML = `<small>${active ? 'AFTER THIS' : 'NEXT'} · W${w + 1}</small>${tag}${elite}${parts.join('')}`;
 }
 
 // ---------------------------------------------------------------- tutorial
@@ -707,6 +764,123 @@ function endCoach() {
   $('coach').classList.add('hidden');
   towerButtons.forEach((b) => b.classList.remove('coach'));
   $('b-next').classList.remove('coach');
+}
+
+// coverage heatmap: while placing, every free tile glows by how much road it would cover
+function updateHeat() {
+  const kind = G.mode === 'play' && !G.paused ? (G.placeKind >= 0 ? G.placeKind : -1) : -1;
+  const key = kind < 0 ? '' : kind + ':' + (f32(W.hud_ptr(), 40)[22] | 0);
+  if (key === G.heatKey) return;
+  G.heatKey = key;
+  if (kind < 0) { R.setHeat(null); return; }
+  const gw = W.grid_w(), gh = W.grid_h();
+  const range = f32(W.preview(kind, 1, 0), 32)[2];
+  const road = [];
+  for (let z = -2; z < gh; z++) for (let x = 0; x < gw; x++) if (W.cell(x, z) === 1) road.push([x + 0.5, z + 0.5]);
+  const heat = new Float32Array(gw * gh);
+  let max = 1;
+  for (let z = 0; z < gh; z++) for (let x = 0; x < gw; x++) {
+    if (W.cell(x, z) !== 0) continue;
+    let n = 0;
+    for (const [rx, rz] of road) if (Math.hypot(rx - x - 0.5, rz - z - 0.5) <= range + 0.2) n++;
+    heat[z * gw + x] = n;
+    if (n > max) max = n;
+  }
+  for (let i = 0; i < heat.length; i++) heat[i] = heat[i] / max;
+  R.setHeat(heat);
+}
+
+// ---------------------------------------------------------------- share card
+function shareCard() {
+  const h = f32(W.hud_ptr(), 40);
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const x = c.getContext('2d');
+  // the last rendered frame as the backdrop
+  if (G.shot) {
+    // cover-crop the captured frame to 4:5
+    const sw = G.shot.width, sh0 = G.shot.height;
+    let cw = sw, ch = sw * 1350 / 1080;
+    if (ch > sh0) { ch = sh0; cw = ch * 1080 / 1350; }
+    x.drawImage(G.shot, (sw - cw) / 2, (sh0 - ch) / 2, cw, ch, 0, 0, 1080, 1350);
+  }
+  const g = x.createLinearGradient(0, 0, 0, 1350);
+  g.addColorStop(0, 'rgba(10,2,18,0.35)'); g.addColorStop(0.55, 'rgba(10,2,18,0.65)'); g.addColorStop(1, 'rgba(10,2,18,0.95)');
+  x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  x.textAlign = 'center';
+  x.shadowColor = '#ff2a9a'; x.shadowBlur = 40;
+  x.font = 'italic 900 150px "Avenir Next", system-ui, sans-serif';
+  const tg = x.createLinearGradient(0, 120, 0, 270);
+  tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.5, '#29e8ff'); tg.addColorStop(0.52, '#2a1070'); tg.addColorStop(1, '#ff2a9a');
+  x.fillStyle = tg; x.fillText('NEON', 540, 250);
+  x.font = 'italic 100px "Brush Script MT", "Segoe Script", cursive'; x.fillStyle = '#ff5ab9'; x.fillText('Overdrive', 540, 340);
+  x.shadowBlur = 0;
+  const title = $('o-title').textContent;
+  x.font = 'italic 900 64px system-ui, sans-serif'; x.fillStyle = '#fff'; x.shadowColor = '#ff2a9a'; x.shadowBlur = 24;
+  x.fillText(title, 540, 560);
+  x.shadowBlur = 0;
+  x.font = '600 34px "SF Mono", Menlo, monospace'; x.fillStyle = '#b9a6ff';
+  x.fillText((G.daily ? 'DAILY RUN · ' : '') + SECTORS[G.map].name + (G.diff ? ' · ' + DIFFS[G.diff].name : ''), 540, 620);
+  const cells = [['WAVE', String(h[3] | 0)], ['KILLS', fmt(h[15])], ['BEST COMBO', '×' + (h[16] | 0)], ['SYNERGY HITS', fmt(h[28] + h[29] + h[30])]];
+  cells.forEach(([l, v], i) => {
+    const cx = 290 + (i % 2) * 500, cy = 760 + Math.floor(i / 2) * 210;
+    x.fillStyle = 'rgba(20,6,40,0.75)'; x.strokeStyle = 'rgba(154,107,255,0.6)'; x.lineWidth = 3;
+    x.beginPath(); if (x.roundRect) x.roundRect(cx - 220, cy - 90, 440, 170, 24); else x.rect(cx - 220, cy - 90, 440, 170); x.fill(); x.stroke();
+    x.fillStyle = '#b9a6ff'; x.font = '600 28px "SF Mono", Menlo, monospace'; x.fillText(l, cx, cy - 30);
+    x.fillStyle = '#ffffff'; x.font = '800 78px "SF Mono", Menlo, monospace'; x.fillText(v, cx, cy + 50);
+  });
+  const mvp = document.querySelector('#o-report .mvp b');
+  if (mvp) { x.fillStyle = '#ffc23a'; x.font = 'italic 800 40px system-ui, sans-serif'; x.fillText('MVP · ' + mvp.textContent, 540, 1200); }
+  x.fillStyle = '#29e8ff'; x.font = '600 26px "SF Mono", Menlo, monospace'; x.fillText('HOLD THE LINE · CAN YOU BEAT WAVE ' + (h[3] | 0) + '?', 540, 1290);
+  c.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], 'neon-overdrive-run.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'NEON OVERDRIVE', text: `I reached wave ${h[3] | 0} in NEON OVERDRIVE.` });
+        return;
+      }
+    } catch { /* cancelled */ }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'neon-overdrive-run.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Run card saved');
+  }, 'image/png');
+}
+function captureShot() {
+  // copy the WebGL frame right after it is drawn (no preserveDrawingBuffer needed)
+  const c = document.createElement('canvas');
+  const w = 540, hh = Math.round(540 * canvas.height / canvas.width);
+  c.width = w; c.height = hh;
+  try { c.getContext('2d').drawImage(canvas, 0, 0, w, hh); G.shot = c; } catch { G.shot = null; }
+}
+
+// ---------------------------------------------------------------- codex
+function renderCodex(tab = G.codexTab || 'towers') {
+  G.codexTab = tab;
+  document.querySelectorAll('#codex .tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  let html = '';
+  if (tab === 'towers') {
+    html = TOWERS.map((t, k) => `<div class="cx" style="--c:${t.css}"><b>${t.name}</b><small>${t.desc}</small>
+      <div class="cxb"><span>${t.A.name}</span> ${t.A.lv.map((l) => l[0]).join(' › ')}</div>
+      <div class="cxb"><span>${t.B.name}</span> ${t.B.lv.map((l) => l[0]).join(' › ')}</div>
+      <div class="cxh">${SYNERGY_HINT[k]}</div></div>`).join('');
+  } else if (tab === 'machines') {
+    html = ENEMY_NAMES.map((n, k) => save.seen[k]
+      ? `<div class="cx" style="--c:${ENEMY_CSS[k]}"><b>${n}</b><small>${ENEMY_DESC[k]}</small></div>`
+      : `<div class="cx unk"><b>??? </b><small>Not yet encountered.</small></div>`).join('') +
+      `<div class="cx" style="--c:#ffe633"><b>♛ ELITES</b><small>${ELITE_DESC}</small></div>`;
+  } else if (tab === 'combos') {
+    html = SYNERGIES.map((sy, k) => `<div class="cx${k < 3 && !save.synSeen[k] ? ' unk' : ''}" style="--c:${sy.css}"><b>${k < 3 && !save.synSeen[k] ? '??? ' : sy.name}</b><small>${sy.desc}</small></div>`).join('') +
+      '<div class="cx" style="--c:#9a6bff"><b>RESONANCE</b><small>Each different tower type next to a tower gives it +6% damage.</small></div>' +
+      '<div class="cx" style="--c:#29e8ff"><b>FOCUS FIRE</b><small>Tap a machine during a wave: towers that can reach it shoot it first. Tap again to clear.</small></div>';
+  } else {
+    html = AUGMENTS.map((a) => `<div class="cx" style="--c:${a.css}"><b>${a.icon} ${a.name}</b><small>${a.desc}</small></div>`).join('') +
+      '<div class="cx"><small>After every 5th wave, pick one of three augments. They stack and last for the run.</small></div>';
+  }
+  $('codex-list').innerHTML = html;
 }
 
 // ---------------------------------------------------------------- tower bar
@@ -824,7 +998,7 @@ function renderSheet() {
   const info = Float32Array.from(f32(W.tower_info(i), 40));
   const kind = info[18], level = info[19], branch = info[20];
   const T = TOWERS[kind];
-  const credits = f32(W.hud_ptr(), 32)[0];
+  const credits = f32(W.hud_ptr(), 40)[0];
   $('sheet').style.setProperty('--c', T.css);
   let title = T.name;
   if (branch) title = (branch === 1 ? T.A : T.B).lv[Math.max(0, level - 4)][0];
@@ -889,7 +1063,7 @@ function renderSheet() {
   $('s-hint').textContent = SYNERGY_HINT[kind];
   $('s-target').textContent = 'TARGET: ' + TARGETS[info[28]];
   $('s-target').classList.toggle('hidden', kind === 4 || kind === 5 || (kind === 1 && info[17] > 0));
-  $('s-sell').textContent = 'SELL ¢' + fmt(info[26]);
+  $('s-sell').textContent = 'SELL ¢' + fmt(info[26]) + (W.tower_fresh(i) ? ' · FULL REFUND' : '');
 }
 
 // ---------------------------------------------------------------- input
@@ -921,19 +1095,25 @@ function onTap(x, z) {
     return;
   }
   const cx = Math.floor(x), cz = Math.floor(z);
+  if ((cx < 0 || cz < 0 || cx >= R.W || cz >= R.H) && G.placeKind < 0 && W.mark_at(x, z)) { A.tap(); return; }
   if (cx < 0 || cz < 0 || cx >= R.W || cz >= R.H) {
     G.selCell = null; G.placeKind = -1; closeSheet(); refreshTowerBar();
     return;
   }
   const t = W.tower_at(cx, cz);
   if (t >= 0) { A.tap(); openSheet(t); return; }
+  if (G.placeKind < 0 && W.mark_at(x, z)) {
+    A.tap(); vibrate(15); closeSheet(); G.selCell = null; refreshTowerBar();
+    if (!save.tips.focus) { save.tips.focus = 1; persist(); toast('FOCUS FIRE: towers in range shoot the marked machine first'); }
+    return;
+  }
   closeSheet();
   const c = W.cell(cx, cz);
   if (c !== 0) { G.selCell = null; refreshTowerBar(); A.deny(); return; }
   if (G.placeKind >= 0) {
     const r = W.build(G.placeKind, cx, cz);
     if (r < 0) { A.deny(); toast('Not enough credits'); }
-    else if (f32(W.hud_ptr(), 32)[0] < W.build_cost(G.placeKind)) G.placeKind = -1;
+    else if (f32(W.hud_ptr(), 40)[0] < W.build_cost(G.placeKind)) G.placeKind = -1;
     G.selCell = null;
   } else {
     A.tap();
@@ -954,11 +1134,11 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------------------------------------------------------------- buttons
-$('b-next').addEventListener('click', () => { A.init(); W.next_wave(); G.autoT = 0; });
+$('b-next').addEventListener('click', () => { A.init(); if (G.augOpen) return; W.next_wave(); G.autoT = 0; });
 $('b-od').addEventListener('click', () => { A.init(); if (!W.overdrive()) A.deny(); });
 $('b-orbital').addEventListener('click', () => {
   A.init();
-  const h = f32(W.hud_ptr(), 32);
+  const h = f32(W.hud_ptr(), 40);
   if (h[10] > 0) { A.deny(); return; }
   G.orbitalArmed = !G.orbitalArmed;
   if (G.orbitalArmed) { A.tap(); toast('Tap the map to strike'); G.placeKind = -1; G.selCell = null; closeSheet(); refreshTowerBar(); }
@@ -973,6 +1153,7 @@ $('b-pause').addEventListener('click', () => togglePause());
 function togglePause() {
   if (G.mode !== 'play') return;
   G.paused = !G.paused;
+  $('p-augs').innerHTML = G.paused ? augChips() : '';
   A.setPaused(G.paused);
   showScreen(G.paused ? 'pause' : null);
 }
@@ -989,7 +1170,7 @@ $('s-target').addEventListener('click', () => {
 // menus
 let screenStack = [];
 function showScreen(id) {
-  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios', 'achv']) $(s).classList.toggle('hidden', s !== id);
+  for (const s of ['title', 'sectors', 'perks', 'settings', 'pause', 'over', 'ios', 'achv', 'codex']) $(s).classList.toggle('hidden', s !== id);
   if (id) screenStack.push(id);
 }
 document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => {
@@ -1002,6 +1183,9 @@ $('m-play').addEventListener('click', () => { A.init(); A.tap(); renderSectors()
 $('m-perks').addEventListener('click', () => { A.init(); A.tap(); renderPerks(); showScreen('perks'); });
 $('m-settings').addEventListener('click', () => { A.init(); A.tap(); showScreen('settings'); });
 $('m-achv').addEventListener('click', () => { A.init(); A.tap(); renderAchievements(); showScreen('achv'); });
+$('m-codex').addEventListener('click', () => { A.init(); A.tap(); renderCodex(); showScreen('codex'); });
+document.querySelectorAll('#codex .tabs button').forEach((b) => b.addEventListener('click', () => { A.tap(); renderCodex(b.dataset.tab); }));
+$('o-share').addEventListener('click', () => { A.tap(); shareCard(); });
 $('m-continue').addEventListener('click', () => {
   A.init(); A.tap();
   const r = save.run;
@@ -1027,6 +1211,7 @@ $('o-continue').addEventListener('click', () => {
 });
 
 function quitToMenu() {
+  $('aug').classList.add('hidden');
   if (G.mode === 'play' && saveRun()) toast('Run saved at wave ' + save.run.wave);
   screenStack = [];
   G.mode = 'title';
@@ -1199,6 +1384,7 @@ async function boot() {
     R = new Renderer(canvas);
     R.calm = !!save.settings.calm;
     A = new Audio();
+    R.onBolt = () => { if (G.mode === 'play') A.thunder(); };
     A.beatListeners.push(() => { if (W && (G.mode === 'title' || (G.mode === 'play' && !G.paused))) W.beat(); });
     await loadWasm();
     pickQuality();
